@@ -16,6 +16,7 @@ import {
   Modal,
 } from "react-native";
 import { PanGestureHandler, State } from 'react-native-gesture-handler';
+import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
@@ -957,10 +958,6 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
   }, [expanded, collapsePanel]);
 
   const toggleTab = useCallback((tabId: string) => {
-    if (Platform.OS === 'ios') {
-      Vibration.vibrate(10);
-    }
-    
     if (activeProfile === 'spotter') {
       setSpotterTabs(prevTabs =>
         prevTabs.map(tab =>
@@ -1121,7 +1118,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
         style={styles.playButton}
         onPress={() => handleSongPress(song)}
       >
-        <Text style={styles.playButtonText}>▶️</Text>
+        <Ionicons name="play" size={16} color="#fff" />
       </TouchableOpacity>
     </View>
   );
@@ -1169,7 +1166,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
         <SafeAreaView style={guestStyles.safeArea}>
           <View style={guestStyles.content}>
             <View style={guestStyles.iconContainer}>
-              <Text style={guestStyles.icon}>{"👤"}</Text>
+              <Ionicons name="person-outline" size={50} color="#fff" />
             </View>
             <Text style={guestStyles.title}>Your Profile Awaits</Text>
             <Text style={guestStyles.subtitle}>
@@ -1226,7 +1223,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#2a2882" />
         <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>⚠️</Text>
+          <Ionicons name="alert-circle-outline" size={50} color="#ff9800" style={styles.errorText} />
           <Text style={styles.errorMessage}>{error}</Text>
           <TouchableOpacity 
             style={styles.retryButton}
@@ -1266,7 +1263,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
               ]}
               onPress={() => handleProfileSwitch('artist')}
             >
-              <Text style={styles.buttonIcon}>🎵</Text>
+              <Ionicons name="mic-outline" size={20} color="#fff" style={styles.buttonIcon} />
               <Text style={[
                 styles.modernHeaderButtonText,
                 activeProfile === 'artist' && isArtist && styles.activeModernButtonText
@@ -1282,7 +1279,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
               ]}
               onPress={() => handleProfileSwitch('spotter')}
             >
-              <Text style={styles.buttonIcon}>👤</Text>
+              <Ionicons name="person-outline" size={20} color="#fff" style={styles.buttonIcon} />
               <Text style={[
                 styles.modernHeaderButtonText,
                 activeProfile === 'spotter' && styles.activeModernButtonText
@@ -1298,7 +1295,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
               ]}
               onPress={() => handleProfileSwitch('venue')}
             >
-              <Text style={styles.buttonIcon}>🏢</Text>
+              <Ionicons name="business-outline" size={20} color="#fff" style={styles.buttonIcon} />
               <Text style={[
                 styles.modernHeaderButtonText,
                 activeProfile === 'venue' && isVenue && styles.activeModernButtonText
@@ -1671,12 +1668,19 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                               {purchase.purchase_type === 'free' ? 'Free' : `$${purchase.song_price}`} • 
                               {formatShowDate(purchase.purchase_date)}
                             </Text>
-                            <Text style={styles.songType}>
-                              {purchase.song_type === 'band' ? '🎸 Band Song' : '🎤 Artist Song'}
-                            </Text>
+                            <View style={styles.songTypeRow}>
+                              <Ionicons
+                                name={purchase.song_type === 'band' ? 'people-outline' : 'mic-outline'}
+                                size={12}
+                                color="rgba(255,255,255,0.6)"
+                              />
+                              <Text style={styles.songType}>
+                                {purchase.song_type === 'band' ? 'Band Song' : 'Artist Song'}
+                              </Text>
+                            </View>
                           </View>
                           <View style={styles.playButtonContainer}>
-                            <Text style={styles.playButtonIcon}>▶️</Text>
+                            <Ionicons name="play" size={16} color="#fff" />
                           </View>
                         </TouchableOpacity>
                       ))}
@@ -1835,7 +1839,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                                   />
                                 ) : (
                                   <View style={styles.albumPlaceholder}>
-                                    <Text style={styles.albumPlaceholderText}>🎵</Text>
+                                    <Ionicons name="musical-note" size={24} color="#fff" />
                                   </View>
                                 )}
                               </View>
@@ -1949,7 +1953,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                                   />
                                 ) : (
                                   <View style={styles.playlistPlaceholder}>
-                                    <Text style={styles.playlistPlaceholderText}>🎵</Text>
+                                    <Ionicons name="musical-note" size={24} color="#fff" />
                                   </View>
                                 )}
                               </View>
@@ -1968,7 +1972,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                                 </Text>
                               </View>
                               <TouchableOpacity style={styles.playlistMenuButton}>
-                                <Text style={styles.playlistMenuIcon}>⋯</Text>
+                                <Ionicons name="ellipsis-horizontal" size={18} color="rgba(255,255,255,0.7)" />
                               </TouchableOpacity>
                             </TouchableOpacity>
                             
@@ -2062,7 +2066,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                                   />
                                 ) : (
                                   <View style={styles.albumPlaceholder}>
-                                    <Text style={styles.albumPlaceholderText}>🎵</Text>
+                                    <Ionicons name="musical-note" size={24} color="#fff" />
                                   </View>
                                 )}
                               </View>
@@ -2089,7 +2093,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                                 </Text>
                               </View>
                               <TouchableOpacity style={styles.albumMenuButton}>
-                                <Text style={styles.albumMenuIcon}>⋯</Text>
+                                <Ionicons name="ellipsis-horizontal" size={18} color="rgba(255,255,255,0.7)" />
                               </TouchableOpacity>
                             </TouchableOpacity>
                             
@@ -2633,7 +2637,6 @@ const styles = StyleSheet.create({
     borderColor: "#ff00ff",
   },
   buttonIcon: {
-    fontSize: 20,
     marginBottom: 4,
   },
   modernHeaderButtonText: {
@@ -3313,11 +3316,16 @@ const styles = StyleSheet.create({
     shadowRadius: 2,
     elevation: 2,
   },
+  songTypeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
   songType: {
     fontSize: 12,
     fontFamily: 'Amiko-Regular',
     color: '#666',
-    marginTop: 2,
   },
   playButtonContainer: {
     backgroundColor: '#ff00ff',

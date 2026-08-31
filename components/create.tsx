@@ -31,6 +31,7 @@ type CreateRouteParams = {
 };
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../lib/supabase';
 import { notificationService } from '../services/notificationService';
@@ -805,40 +806,50 @@ const Create = () => {
         <View style={styles.selectionContainer}>
           <Text style={styles.selectionTitle}>What would you like to do?</Text>
           <Text style={styles.selectionSubtitle}>Choose your next step</Text>
-          
+
           <View style={styles.optionsContainer}>
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.optionCard}
               onPress={() => setCurrentFlow('band_wizard')}
-              activeOpacity={0.8}
+              activeOpacity={0.75}
             >
-              <View style={styles.optionIcon}>
-                <Text style={styles.optionEmoji}>🎸</Text>
+              <LinearGradient
+                colors={[colors.primary.magenta, colors.primary.purple]}
+                style={styles.optionIconBadge}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              >
+                <Ionicons name="people-outline" size={24} color="#fff" />
+              </LinearGradient>
+              <View style={styles.optionTextGroup}>
+                <Text style={styles.optionTitle}>Form a Band</Text>
+                <Text style={styles.optionDescription}>
+                  Create a musical collective with other artists
+                </Text>
               </View>
-              <Text style={styles.optionTitle}>Form a Band</Text>
-              <Text style={styles.optionDescription}>
-                Create a musical collective with other artists
-              </Text>
-              <View style={styles.optionButton}>
-                <Text style={styles.optionButtonText}>Get Started</Text>
-              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
             </TouchableOpacity>
-            
-            <TouchableOpacity 
+
+            <TouchableOpacity
               style={styles.optionCard}
               onPress={() => setCurrentFlow('show_wizard')}
-              activeOpacity={0.8}
+              activeOpacity={0.75}
             >
-              <View style={styles.optionIcon}>
-                <Text style={styles.optionEmoji}>🎪</Text>
+              <LinearGradient
+                colors={[colors.primary.magenta, colors.primary.purple]}
+                style={styles.optionIconBadge}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              >
+                <Ionicons name="megaphone-outline" size={24} color="#fff" />
+              </LinearGradient>
+              <View style={styles.optionTextGroup}>
+                <Text style={styles.optionTitle}>Promote a Show</Text>
+                <Text style={styles.optionDescription}>
+                  Organize a live music event and build the lineup
+                </Text>
               </View>
-              <Text style={styles.optionTitle}>Promote a Show</Text>
-              <Text style={styles.optionDescription}>
-                Organize a live music event and build the lineup
-              </Text>
-              <View style={styles.optionButton}>
-                <Text style={styles.optionButtonText}>Get Started</Text>
-              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
             </TouchableOpacity>
           </View>
         </View>
@@ -888,9 +899,11 @@ const Create = () => {
                 styles.bandMemberBadge,
                 index === 0 && styles.bandMemberBadgeCreator
               ]}>
-                <Text style={styles.bandMemberBadgeText}>
-                  {index === 0 ? '👑' : '🎵'}
-                </Text>
+                <Ionicons
+                  name={index === 0 ? 'star' : 'musical-note'}
+                  size={16}
+                  color="#fff"
+                />
               </View>
               <View style={styles.bandMemberDetails}>
                 <Text style={styles.bandMemberName}>{member.artist_name}</Text>
@@ -980,9 +993,12 @@ const Create = () => {
         <Text style={styles.bandReviewLabel}>Members ({selectedMembers.length})</Text>
         {selectedMembers.map((member, index) => (
           <View key={member.artist_id} style={styles.bandReviewMember}>
-            <Text style={styles.bandReviewMemberIcon}>
-              {index === 0 ? '👑' : '🎵'}
-            </Text>
+            <Ionicons
+              name={index === 0 ? 'star' : 'musical-note'}
+              size={14}
+              color="#fff"
+              style={styles.bandReviewMemberIcon}
+            />
             <Text style={styles.bandReviewMemberName}>{member.artist_name}</Text>
             <Text style={styles.bandReviewMemberRole}>
               {index === 0 ? 'Creator' : 'Member'}
@@ -1032,7 +1048,11 @@ const Create = () => {
   // Render full-screen band wizard
   const renderBandWizard = () => {
     const stepTitles = ['Band Details', 'Add Members', 'Review & Create'];
-    const stepIcons = ['🎸', '🎤', '✨'];
+    const stepIcons: (keyof typeof Ionicons.glyphMap)[] = [
+      'people-outline',
+      'mic-outline',
+      'checkmark-circle-outline',
+    ];
 
     return (
       <LinearGradient
@@ -1066,7 +1086,9 @@ const Create = () => {
 
           {/* Title Section */}
           <View style={styles.bandWizardTitleSection}>
-            <Text style={styles.bandWizardEmoji}>{stepIcons[bandStep - 1]}</Text>
+            <View style={styles.bandWizardIconBadge}>
+              <Ionicons name={stepIcons[bandStep - 1]} size={28} color="#fff" />
+            </View>
             <Text style={styles.bandWizardTitle}>Form a Band</Text>
             <Text style={styles.bandWizardSubtitle}>
               Step {bandStep} of {totalBandSteps}: {stepTitles[bandStep - 1]}
@@ -1137,7 +1159,13 @@ const Create = () => {
   // Render full-screen show wizard
   const renderShowWizard = () => {
     const stepTitles = ['Select Venue', 'Build Lineup', 'Set Date & Time', 'Review Details', 'Create Show'];
-    const stepIcons = ['📍', '🎵', '📅', '👀', '🎉'];
+    const stepIcons: (keyof typeof Ionicons.glyphMap)[] = [
+      'location-outline',
+      'musical-notes-outline',
+      'calendar-outline',
+      'eye-outline',
+      'checkmark-done-outline',
+    ];
 
     return (
       <LinearGradient
@@ -1173,7 +1201,9 @@ const Create = () => {
 
           {/* Title Section */}
           <View style={styles.showWizardTitleSection}>
-            <Text style={styles.showWizardEmoji}>{stepIcons[currentStep - 1]}</Text>
+            <View style={styles.showWizardIconBadge}>
+              <Ionicons name={stepIcons[currentStep - 1]} size={28} color="#fff" />
+            </View>
             <Text style={styles.showWizardTitle}>Promote a Show</Text>
             <Text style={styles.showWizardSubtitle}>
               Step {currentStep} of {totalSteps}: {stepTitles[currentStep - 1]}
@@ -1251,7 +1281,10 @@ const Create = () => {
       {showVenue ? (
         <View style={styles.showSelectedCard}>
           <View style={styles.showSelectedHeader}>
-            <Text style={styles.showSelectedTitle}>✅ Venue Selected</Text>
+            <View style={styles.showSelectedTitleRow}>
+              <Ionicons name="checkmark-circle" size={16} color={colors.status.success} />
+              <Text style={styles.showSelectedTitle}>Venue Selected</Text>
+            </View>
             <TouchableOpacity style={styles.showChangeButton} onPress={() => setShowVenue(null)}>
               <Text style={styles.showChangeButtonText}>Change</Text>
             </TouchableOpacity>
@@ -1332,16 +1365,25 @@ const Create = () => {
                   styles.showPositionBadge,
                   member.show_member_position === 'headliner' && styles.showPositionBadgeHeadliner
                 ]}>
-                  <Text style={styles.showPositionText}>
-                    {member.show_member_position === 'headliner' ? '⭐' : index + 1}
-                  </Text>
+                  {member.show_member_position === 'headliner' ? (
+                    <Ionicons name="star" size={14} color="#fff" />
+                  ) : (
+                    <Text style={styles.showPositionText}>{index + 1}</Text>
+                  )}
                 </View>
                 <View style={styles.showLineupDetails}>
                   <Text style={styles.showLineupName}>{member.show_member_name}</Text>
-                  <Text style={styles.showLineupType}>
-                    {member.show_member_type === 'band' ? '🎸 Band' : '🎤 Artist'}
-                    {member.show_member_position === 'headliner' ? ' • Headliner' : ''}
-                  </Text>
+                  <View style={styles.showLineupTypeRow}>
+                    <Ionicons
+                      name={member.show_member_type === 'band' ? 'people-outline' : 'mic-outline'}
+                      size={12}
+                      color="rgba(255, 255, 255, 0.6)"
+                    />
+                    <Text style={styles.showLineupType}>
+                      {member.show_member_type === 'band' ? 'Band' : 'Artist'}
+                      {member.show_member_position === 'headliner' ? ' • Headliner' : ''}
+                    </Text>
+                  </View>
                 </View>
               </View>
               <View style={styles.showLineupActions}>
@@ -1406,9 +1448,16 @@ const Create = () => {
           >
             <View style={styles.showResultInfo}>
               <Text style={styles.showResultName}>{performer.name}</Text>
-              <Text style={styles.showResultType}>
-                {performer.type === 'band' ? '🎸 Band' : '🎤 Artist'}
-              </Text>
+              <View style={styles.showLineupTypeRow}>
+                <Ionicons
+                  name={performer.type === 'band' ? 'people-outline' : 'mic-outline'}
+                  size={12}
+                  color="rgba(255, 255, 255, 0.6)"
+                />
+                <Text style={styles.showResultType}>
+                  {performer.type === 'band' ? 'Band' : 'Artist'}
+                </Text>
+              </View>
             </View>
             <View style={styles.showSelectButton}>
               <Text style={styles.showSelectButtonText}>+ Add</Text>
@@ -1429,7 +1478,10 @@ const Create = () => {
       <View style={styles.showDateTimeContainer}>
         {/* Date Picker */}
         <View style={styles.showDateInputSection}>
-          <Text style={styles.showDateTimeLabel}>📅 Date</Text>
+          <View style={[styles.showLineupTypeRow, styles.showDateTimeLabelRow]}>
+            <Ionicons name="calendar-outline" size={14} color="#fff" />
+            <Text style={styles.showDateTimeLabel}>Date</Text>
+          </View>
           <TouchableOpacity
             style={styles.showPickerButton}
             onPress={() => setShowDatePicker(true)}
@@ -1441,13 +1493,16 @@ const Create = () => {
             ]}>
               {showDate ? formatDisplayDate(selectedDate) : 'Tap to select date'}
             </Text>
-            <Text style={styles.showPickerIcon}>📅</Text>
+            <Ionicons name="calendar-outline" size={20} color="rgba(255, 255, 255, 0.7)" />
           </TouchableOpacity>
         </View>
 
         {/* Time Picker */}
         <View style={styles.showTimeInputSection}>
-          <Text style={styles.showDateTimeLabel}>🕐 Time</Text>
+          <View style={[styles.showLineupTypeRow, styles.showDateTimeLabelRow]}>
+            <Ionicons name="time-outline" size={14} color="#fff" />
+            <Text style={styles.showDateTimeLabel}>Time</Text>
+          </View>
           <TouchableOpacity
             style={styles.showPickerButton}
             onPress={() => setShowTimePicker(true)}
@@ -1459,7 +1514,7 @@ const Create = () => {
             ]}>
               {showTime ? formatDisplayTime(selectedTime) : 'Tap to select time'}
             </Text>
-            <Text style={styles.showPickerIcon}>🕐</Text>
+            <Ionicons name="time-outline" size={20} color="rgba(255, 255, 255, 0.7)" />
           </TouchableOpacity>
         </View>
       </View>
@@ -1572,18 +1627,26 @@ const Create = () => {
 
       {/* Venue Review */}
       <View style={styles.showReviewCard}>
-        <Text style={styles.showReviewLabel}>📍 Venue</Text>
+        <View style={styles.showReviewLabelRow}>
+          <Ionicons name="location-outline" size={13} color="rgba(255, 255, 255, 0.6)" />
+          <Text style={styles.showReviewLabel}>Venue</Text>
+        </View>
         <Text style={styles.showReviewValue}>{showVenue?.venue_name}</Text>
       </View>
 
       {/* Lineup Review */}
       <View style={styles.showReviewCard}>
-        <Text style={styles.showReviewLabel}>🎵 Lineup ({showMembers.length} performers)</Text>
+        <View style={styles.showReviewLabelRow}>
+          <Ionicons name="musical-notes-outline" size={13} color="rgba(255, 255, 255, 0.6)" />
+          <Text style={styles.showReviewLabel}>Lineup ({showMembers.length} performers)</Text>
+        </View>
         {showMembers.map((member, index) => (
           <View key={`review-${member.show_member_type}-${member.show_member_id}`} style={styles.showReviewMember}>
-            <Text style={styles.showReviewMemberIcon}>
-              {member.show_member_position === 'headliner' ? '⭐' : `${index + 1}.`}
-            </Text>
+            {member.show_member_position === 'headliner' ? (
+              <Ionicons name="star" size={14} color="#fff" style={styles.showReviewMemberIcon} />
+            ) : (
+              <Text style={styles.showReviewMemberIcon}>{index + 1}.</Text>
+            )}
             <Text style={styles.showReviewMemberName}>{member.show_member_name}</Text>
             <Text style={styles.showReviewMemberType}>
               {member.show_member_type === 'band' ? 'Band' : 'Artist'}
@@ -1594,19 +1657,28 @@ const Create = () => {
 
       {/* Date Review */}
       <View style={styles.showReviewCard}>
-        <Text style={styles.showReviewLabel}>📅 Date & Time</Text>
+        <View style={styles.showReviewLabelRow}>
+          <Ionicons name="calendar-outline" size={13} color="rgba(255, 255, 255, 0.6)" />
+          <Text style={styles.showReviewLabel}>Date & Time</Text>
+        </View>
         <Text style={styles.showReviewValue}>{showDate} at {showTime}</Text>
       </View>
 
       {/* Promoter Benefits */}
       <View style={styles.showPromoterInfo}>
-        <Text style={styles.showPromoterTitle}>🚀 Promoter Benefits</Text>
+        <View style={styles.showReviewLabelRow}>
+          <Ionicons name="trending-up-outline" size={15} color="#fff" />
+          <Text style={styles.showPromoterTitle}>Promoter Benefits</Text>
+        </View>
         <Text style={styles.showPromoterText}>
           Building your promoter reputation with every show!
         </Text>
-        <Text style={styles.showPromoterUpgrade}>
-          💎 Promote 10 successful shows for a promoter upgrade!
-        </Text>
+        <View style={styles.showPromoterUpgradeRow}>
+          <Ionicons name="diamond-outline" size={13} color={colors.primary.magenta} />
+          <Text style={styles.showPromoterUpgrade}>
+            Promote 10 successful shows for a promoter upgrade!
+          </Text>
+        </View>
       </View>
     </View>
   );
@@ -1615,7 +1687,9 @@ const Create = () => {
   const renderSubmitStep = () => (
     <View style={styles.showStepContent}>
       <View style={styles.showSubmitContainer}>
-        <Text style={styles.showSubmitEmoji}>🎪</Text>
+        <View style={styles.showSubmitIconBadge}>
+          <Ionicons name="checkmark-done-outline" size={36} color="#fff" />
+        </View>
         <Text style={styles.showSubmitTitle}>Ready to Create Your Show?</Text>
         <Text style={styles.showSubmitDescription}>
           Your show will be created and invitations sent to all performers and the venue.
@@ -1623,15 +1697,18 @@ const Create = () => {
         </Text>
 
         <View style={styles.showSubmitSummary}>
-          <Text style={styles.showSubmitSummaryText}>
-            📍 {showVenue?.venue_name}
-          </Text>
-          <Text style={styles.showSubmitSummaryText}>
-            🎵 {showMembers.length} performers
-          </Text>
-          <Text style={styles.showSubmitSummaryText}>
-            📅 {showDate} at {showTime}
-          </Text>
+          <View style={styles.showSubmitSummaryRow}>
+            <Ionicons name="location-outline" size={14} color="#fff" />
+            <Text style={styles.showSubmitSummaryText}>{showVenue?.venue_name}</Text>
+          </View>
+          <View style={styles.showSubmitSummaryRow}>
+            <Ionicons name="musical-notes-outline" size={14} color="#fff" />
+            <Text style={styles.showSubmitSummaryText}>{showMembers.length} performers</Text>
+          </View>
+          <View style={styles.showSubmitSummaryRow}>
+            <Ionicons name="calendar-outline" size={14} color="#fff" />
+            <Text style={styles.showSubmitSummaryText}>{showDate} at {showTime}</Text>
+          </View>
         </View>
 
         <TouchableOpacity
@@ -1686,7 +1763,7 @@ const Create = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.primary.deepPurple,
   },
   keyboardView: {
     flex: 1,
@@ -2266,66 +2343,61 @@ const styles = StyleSheet.create({
   },
   selectionContainer: {
     flex: 1,
-    padding: 20,
+    padding: spacing.xl,
     minHeight: '100%',
     justifyContent: 'center',
   },
   selectionTitle: {
-    color: '#fff',
-    fontSize: 28,
-    fontWeight: 'bold',
+    color: colors.text.primary,
+    fontSize: fonts.size['2xl'],
+    fontFamily: fonts.family.semiBold,
     textAlign: 'center',
-    marginBottom: 10,
+    marginBottom: spacing.xs,
   },
   selectionSubtitle: {
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: 16,
+    color: colors.text.secondary,
+    fontSize: fonts.size.base,
+    fontFamily: fonts.family.regular,
     textAlign: 'center',
-    marginBottom: 50,
+    marginBottom: spacing['3xl'],
   },
   optionsContainer: {
-    gap: 20,
+    gap: spacing.base,
   },
   optionCard: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 20,
-    padding: 30,
+    flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: colors.background.card,
+    borderRadius: borderRadius.lg,
+    padding: spacing.base,
+    borderWidth: 1,
+    borderColor: colors.interactive.border,
   },
-  optionIcon: {
-    marginBottom: 15,
+  optionIconBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: borderRadius.base,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing.base,
   },
-  optionEmoji: {
-    fontSize: 40,
+  optionTextGroup: {
+    flex: 1,
+    marginRight: spacing.sm,
   },
   optionTitle: {
-    color: '#fff',
-    fontSize: 24,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 10,
+    color: colors.text.primary,
+    fontSize: fonts.size.lg,
+    fontFamily: fonts.family.semiBold,
+    marginBottom: 2,
   },
   optionDescription: {
-    color: 'rgba(255, 255, 255, 0.8)',
-    fontSize: 16,
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 20,
+    color: colors.text.secondary,
+    fontSize: fonts.size.sm,
+    fontFamily: fonts.family.regular,
+    lineHeight: 18,
   },
-  optionButton: {
-    backgroundColor: '#ff00ff',
-    paddingHorizontal: 30,
-    paddingVertical: 12,
-    borderRadius: 25,
-  },
-  optionButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  
+
   // Wizard Header Styles
   wizardHeader: {
     flexDirection: 'row',
@@ -2636,8 +2708,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.xl,
   },
-  bandWizardEmoji: {
-    fontSize: 48,
+  bandWizardIconBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: borderRadius.full,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: spacing.sm,
   },
   bandWizardTitle: {
@@ -2793,9 +2870,6 @@ const styles = StyleSheet.create({
   bandMemberBadgeCreator: {
     backgroundColor: colors.primary.magenta,
   },
-  bandMemberBadgeText: {
-    fontSize: 18,
-  },
   bandMemberDetails: {
     flex: 1,
   },
@@ -2933,7 +3007,6 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.1)',
   },
   bandReviewMemberIcon: {
-    fontSize: 16,
     marginRight: spacing.sm,
   },
   bandReviewMemberName: {
@@ -3049,8 +3122,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.xl,
   },
-  showWizardEmoji: {
-    fontSize: 48,
+  showWizardIconBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: borderRadius.full,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: spacing.sm,
   },
   showWizardTitle: {
@@ -3211,6 +3289,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.sm,
   },
+  showSelectedTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
   showSelectedTitle: {
     color: colors.status.success,
     fontSize: fonts.size.md,
@@ -3330,6 +3413,11 @@ const styles = StyleSheet.create({
     fontSize: fonts.size.base,
     fontWeight: '600',
   },
+  showLineupTypeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
   showLineupType: {
     color: 'rgba(255, 255, 255, 0.6)',
     fontSize: fonts.size.sm,
@@ -3399,11 +3487,13 @@ const styles = StyleSheet.create({
   showTimeInputSection: {
     marginBottom: spacing.md,
   },
+  showDateTimeLabelRow: {
+    marginBottom: spacing.sm,
+  },
   showDateTimeLabel: {
     color: '#fff',
     fontSize: fonts.size.md,
     fontWeight: '600',
-    marginBottom: spacing.sm,
   },
   showInputHelper: {
     color: 'rgba(255, 255, 255, 0.5)',
@@ -3457,10 +3547,6 @@ const styles = StyleSheet.create({
   showPickerButtonPlaceholder: {
     color: 'rgba(255, 255, 255, 0.5)',
   },
-  showPickerIcon: {
-    fontSize: 20,
-    marginLeft: spacing.sm,
-  },
 
   // Picker Modal Styles (iOS)
   pickerModalOverlay: {
@@ -3509,10 +3595,15 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.md,
   },
+  showReviewLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginBottom: spacing.xs,
+  },
   showReviewLabel: {
     color: 'rgba(255, 255, 255, 0.6)',
     fontSize: fonts.size.sm,
-    marginBottom: spacing.xs,
     textTransform: 'uppercase',
     letterSpacing: 1,
   },
@@ -3553,18 +3644,23 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: fonts.size.md,
     fontWeight: '600',
-    marginBottom: spacing.sm,
   },
   showPromoterText: {
     color: 'rgba(255, 255, 255, 0.7)',
     fontSize: fonts.size.sm,
     marginBottom: spacing.xs,
   },
+  showPromoterUpgradeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
   showPromoterUpgrade: {
     color: colors.primary.magenta,
     fontSize: fonts.size.sm,
     fontWeight: '600',
-    marginTop: spacing.sm,
+    flex: 1,
   },
 
   // Submit Step Styles
@@ -3572,8 +3668,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: spacing.lg,
   },
-  showSubmitEmoji: {
-    fontSize: 64,
+  showSubmitIconBadge: {
+    width: 72,
+    height: 72,
+    borderRadius: borderRadius.full,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: spacing.md,
   },
   showSubmitTitle: {
@@ -3598,10 +3699,16 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xl,
     width: '100%',
   },
+  showSubmitSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    marginBottom: spacing.sm,
+  },
   showSubmitSummaryText: {
     color: '#fff',
     fontSize: fonts.size.base,
-    marginBottom: spacing.sm,
     textAlign: 'center',
   },
   showCreateButton: {

@@ -48,7 +48,7 @@ const ShowSpotHeader: React.FC<ShowSpotHeaderProps> = ({
   const [unreadMessageCount, setUnreadMessageCount] = React.useState(0);
   const [currentUser, setCurrentUser] = React.useState<any>(null);
   const [currentEntity, setCurrentEntity] = React.useState<{ id: string; type: 'spotter' | 'artist' | 'venue' } | null>(null);
-  const gradientColors = isVenue ? ['#FFD700', '#50C878'] : ['#ff00ff', '#2a2882'];
+  const gradientColors: [string, string] = ['#ff00ff', '#2a2882'];
 
   React.useEffect(() => {
     getCurrentUser();
@@ -212,7 +212,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   leftSection: {
-    width: 70,
+    width: 80,
     height: "100%",
     justifyContent: "center",
     alignItems: "flex-start",
@@ -237,11 +237,11 @@ const styles = StyleSheet.create({
     borderRadius: 25,
   },
   showspotText: {
-    fontSize: 28,
-    fontFamily: "Audiowide-Regular",
+    fontSize: 23,
+    fontFamily: "Amiko-SemiBold",
     color: "#fff",
     textAlign: "center",
-    fontWeight: "bold",
+    letterSpacing: 0.3,
   },
   backButton: {
     width: 44,

@@ -14,10 +14,12 @@ import {
   Platform,
   Vibration,
   Modal,
+  Alert,
 } from "react-native";
 // No longer needed - using TouchableOpacity for collapse arrow
 // import { PanGestureHandler, State } from 'react-native-gesture-handler';
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, CommonActions } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
@@ -27,7 +29,6 @@ import ShowSpotHeader from "./ShowSpotHeader";
 import TicketPurchaseModal from "./TicketPurchaseModal";
 import SongPurchaseModal from "./SongPurchaseModal";
 import AlbumPurchaseModal from "./AlbumPurchaseModal";
-import { ToastManager } from './Toast';
 import ShowVoteButton from "./ShowVoteButton";
 import { backlinesService } from "../services/backlinesService";
 import RatingModal from "./RatingModal";
@@ -56,10 +57,10 @@ const HEADER_HEIGHT = 85;
 const FOOTER_HEIGHT = 85;
 const HANDLE_HEIGHT = 30;
 const TAB_HEIGHT = 80;
-const COLLAPSED_HEIGHT = 250; // Moved up 50px per user request
+const COLLAPSED_HEIGHT = 180;
 const COLLAPSED_TRANSLATE_Y = SCREEN_HEIGHT - COLLAPSED_HEIGHT - FOOTER_HEIGHT;
-// Optimized height for iPhone 16 - focus on images as primary visual
-const IMAGE_SECTION_HEIGHT = 610;
+// Optimized height for iPhone 16 - focus on images as primary visual  
+const IMAGE_SECTION_HEIGHT = 610; // Matching bandPublicProfile exactly
 
 interface Song {
   song_id: string;
@@ -160,10 +161,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
-
-  // Ref to track expanded state for panResponder (avoids stale closure)
-  const expandedRef = useRef(false);
-
+  
   // Simple gesture state tracking
   const [scrollY, setScrollY] = useState(0);
   
@@ -274,16 +272,15 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   // Simple pan responder - ONLY active when panel is collapsed
-  // Uses expandedRef to avoid stale closure issues
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => {
         // Never capture when expanded - let ScrollViews handle everything
-        return !expandedRef.current;
+        return !expanded;
       },
       onMoveShouldSetPanResponder: (_, gestureState) => {
         // Double-check: never respond when expanded, only upward swipes when collapsed
-        if (expandedRef.current) return false;
+        if (expanded) return false;
         return gestureState.dy < -10 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx);
       },
       onPanResponderGrant: () => {
@@ -291,7 +288,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
       },
       onPanResponderMove: (_, gestureState) => {
         // Only move if collapsed
-        if (!expandedRef.current && gestureState.dy < 0) {
+        if (!expanded && gestureState.dy < 0) {
           const currentValue = COLLAPSED_TRANSLATE_Y;
           const newValue = currentValue + gestureState.dy;
           const constrainedValue = Math.max(0, Math.min(COLLAPSED_TRANSLATE_Y, newValue));
@@ -300,9 +297,9 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
       },
       onPanResponderRelease: (_, gestureState) => {
         // Only handle release if collapsed
-        if (!expandedRef.current) {
+        if (!expanded) {
           const shouldExpand = gestureState.dy < -50 || gestureState.vy < -0.5;
-
+          
           if (shouldExpand) {
             expandPanel();
           } else {
@@ -321,14 +318,13 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
 
   const expandPanel = useCallback(() => {
     setExpanded(true);
-    expandedRef.current = true; // Keep ref in sync
-
+    
     Animated.parallel([
       Animated.spring(panelTranslateY, {
         toValue: 0,
         useNativeDriver: true,
         tension: 120,
-        friction: 8,
+        friction: 7,
         overshootClamping: false,
       }),
       Animated.timing(handleOpacity, {
@@ -346,20 +342,19 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
 
   const collapsePanel = useCallback(() => {
     setExpanded(false);
-    expandedRef.current = false; // Keep ref in sync
-
+    
     // Collapse all tabs when panel closes
-    setTabs(prevTabs =>
+    setTabs(prevTabs => 
       prevTabs.map(tab => ({ ...tab, expanded: false }))
     );
-
+    
     Animated.parallel([
       Animated.spring(panelTranslateY, {
         toValue: COLLAPSED_TRANSLATE_Y,
         useNativeDriver: true,
         tension: 110,
         friction: 8,
-        overshootClamping: true, // Prevent overshoot for consistent positioning
+        overshootClamping: false,
       }),
       Animated.timing(handleOpacity, {
         toValue: 1,
@@ -407,7 +402,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
   // Handle rating button press
   const handleRatingPress = () => {
     if (!currentUser) {
-      ToastManager.error('Please log in to rate this artist');
+      Alert.alert('Not Logged In', 'Please log in to rate this artist.');
       return;
     }
     setShowRatingModal(true);
@@ -467,7 +462,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
   // Handle follow button press
   const handleFollowPress = async () => {
     if (!currentUser) {
-      ToastManager.error('Please log in to follow this artist');
+      Alert.alert('Not Logged In', 'Please log in to follow this artist.');
       return;
     }
 
@@ -477,11 +472,11 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         setFollowerInfo(result.data);
         setIsFollowing(result.data.userIsFollowing);
       } else {
-        ToastManager.error(result.error || 'Failed to update follow status');
+        Alert.alert('Error', result.error || 'Failed to update follow status');
       }
     } catch (error) {
       console.error('Error toggling follow:', error);
-      ToastManager.error('Failed to update follow status');
+      Alert.alert('Error', 'Failed to update follow status');
     }
   };
 
@@ -508,47 +503,26 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         setIsOwner(userArtistIds.includes(artist_id));
       }
 
-      // Get artist data - try by artist_id first, then by spotter_id as fallback
-      // (Some songs may store spotter_id in the artist_id field)
-      let { data: artist, error: artistError } = await supabase
+      // Get artist data
+      const { data: artist, error: artistError } = await supabase
         .from('artists')
         .select('*')
         .eq('artist_id', artist_id)
-        .maybeSingle();
+        .single();
 
       if (artistError) {
         throw new Error(`Failed to fetch artist: ${artistError.message}`);
       }
 
-      // If not found by artist_id, try finding by spotter_id
-      if (!artist) {
-        console.log('Artist not found by artist_id, trying spotter_id...');
-        const { data: artistBySpotter, error: spotterError } = await supabase
-          .from('artists')
-          .select('*')
-          .eq('spotter_id', artist_id)
-          .maybeSingle();
-
-        if (spotterError) {
-          throw new Error(`Failed to fetch artist: ${spotterError.message}`);
-        }
-
-        artist = artistBySpotter;
+      if (artist) {
+        setArtistData(artist);
       }
-
-      if (!artist) {
-        throw new Error('Artist not found');
-      }
-
-      // Update the artist_id to use the actual artist record ID for subsequent queries
-      const actualArtistId = artist.artist_id;
-      setArtistData(artist);
 
       // Get artist-specific songs (only show active approved artist songs, NOT band songs)
       let songsQuery = supabase
         .from('songs')
         .select('*')
-        .eq('artist_id', actualArtistId)
+        .eq('artist_id', artist_id)
         .eq('song_type', 'artist')
         .eq('song_status', 'active')
         .eq('song_approved', true)
@@ -566,8 +540,8 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         // Additional filtering to ensure we only get true artist songs
         const filteredSongs = artistSongs.filter(song => {
           const isValidArtistSong = (
-            song.song_type === 'artist' &&
-            song.artist_id === actualArtistId &&
+            song.song_type === 'artist' && 
+            song.artist_id === artist_id &&
             song.band_id === null // Ensure no band_id for artist songs
           );
           
@@ -577,7 +551,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
               song_type: song.song_type,
               artist_id: song.artist_id,
               band_id: song.band_id,
-              expected_artist_id: actualArtistId
+              expected_artist_id: artist_id
             });
           }
           
@@ -599,22 +573,22 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
       }
 
       // Fetch shows where this artist is a member
-      await fetchArtistShows(actualArtistId);
-
+      await fetchArtistShows(artist_id);
+      
       // Fetch albums for this artist
-      await fetchArtistAlbums(actualArtistId);
-
+      await fetchArtistAlbums(artist_id);
+      
       // Fetch bands this artist is a member of
-      await fetchArtistBands(actualArtistId);
+      await fetchArtistBands(artist_id);
 
       // Fetch rating info for this artist
-      await fetchRatingInfo(actualArtistId, session?.user?.id);
+      await fetchRatingInfo(artist_id, session?.user?.id);
 
       // Fetch follower info for this artist
-      await fetchFollowerInfo(actualArtistId, session?.user?.id);
+      await fetchFollowerInfo(artist_id, session?.user?.id);
       
       // Fetch backlining shows for this artist
-      await fetchBackliningShows(actualArtistId);
+      await fetchBackliningShows(artist_id);
 
       // Fade in animation - matching bandPublicProfile.tsx
       Animated.timing(fadeAnim, {
@@ -852,20 +826,19 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         style={styles.playButton}
         onPress={() => handleSongPress(song)}
       >
-        <Text style={styles.playButtonText}>▶️</Text>
+        <Ionicons name="play" size={16} color="#fff" />
       </TouchableOpacity>
     </View>
   );
 
   // Get current artist data for display
   const getCurrentArtistData = () => {
-    if (!artistData) return { id: artist_id, name: "Artist", images: [] };
-
+    if (!artistData) return { name: "Artist", images: [] };
+    
     return {
-      id: artistData.artist_id || artist_id,
       name: artistData.artist_name,
       images: [
-        artistData.artist_profile_image,
+        artistData.artist_profile_image, 
         ...(artistData.artist_secondary_images || [])
       ].filter(Boolean),
     };
@@ -1004,7 +977,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                               setShowAlbumImageUploadModal(true);
                             }}
                           >
-                            <Text style={styles.albumEditImageButtonText}>📷</Text>
+                            <Ionicons name="camera-outline" size={14} color="#fff" />
                           </TouchableOpacity>
                         )}
                         {album.album_status === 'active' && (
@@ -1057,7 +1030,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                               </Text>
                             </View>
                             <TouchableOpacity style={styles.albumSongPlayButton}>
-                              <Text style={styles.albumSongPlayText}>▶️</Text>
+                              <Ionicons name="play" size={14} color="#fff" />
                             </TouchableOpacity>
                           </TouchableOpacity>
                         ))}
@@ -1538,43 +1511,19 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
           )}
           
           {/* Rating button below */}
-          <TouchableOpacity
-            style={styles.instagramActionButton}
+          <TouchableOpacity 
+            style={styles.instagramActionButton} 
             onPress={handleRatingPress}
             activeOpacity={0.7}
           >
             <View style={styles.instagramButtonInner}>
-              <Text style={styles.instagramStarIcon}>☆</Text>
+              <Ionicons name="star-outline" size={20} color="#fff" style={styles.instagramStarIcon} />
               <Text style={styles.instagramButtonLabel}>Rating</Text>
               <Text style={styles.instagramRatingInfo}>
                 {ratingInfo ? ratingInfo.currentRating.toFixed(1) : '0.0'} • {ratingInfo?.totalRaters || 0}
               </Text>
             </View>
           </TouchableOpacity>
-
-          {/* Promote this artist in a show button - only show if not owner */}
-          {!isOwner && (
-            <TouchableOpacity
-              style={styles.instagramActionButton}
-              onPress={() => {
-                navigation.navigate('BottomTabs' as never, {
-                  screen: 'Create',
-                  params: {
-                    preSelectedArtist: {
-                      artist_id: currentData.id,
-                      artist_name: currentData.name
-                    }
-                  }
-                } as never);
-              }}
-              activeOpacity={0.7}
-            >
-              <View style={styles.instagramButtonInner}>
-                <Text style={styles.instagramPlusIcon}>🎤</Text>
-                <Text style={styles.instagramButtonLabel}>Promote</Text>
-              </View>
-            </TouchableOpacity>
-          )}
         </Animated.View>
 
         {/* Sliding panel - matching bandPublicProfile.tsx exactly */}
@@ -1594,7 +1543,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
             end={{ x: 1, y: 0 }}
           >
             {/* Clickable artist name - collapses when expanded */}
-            <TouchableOpacity
+            <TouchableOpacity 
               onPress={expanded ? handleCollapseArrowPress : undefined}
               activeOpacity={expanded ? 0.7 : 1}
               style={styles.nameClickableArea}
@@ -1602,24 +1551,14 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
               <Text style={styles.nameTextInside} numberOfLines={1}>
                 {currentData.name}
               </Text>
-              <Text style={styles.musicIcon}>🎤</Text>
             </TouchableOpacity>
-
+            
             {/* Visual handle indicator */}
             <View style={styles.panelHandle} />
-
-            {/* Swipe hint when collapsed */}
-            {!expanded && (
-              <View style={styles.swipeHintContainer}>
-                <Text style={styles.swipeHintArrow}>▲</Text>
-                <Text style={styles.swipeHintText}>Swipe up for details</Text>
-                <Text style={styles.swipeHintArrow}>▲</Text>
-              </View>
-            )}
-
+            
             {/* Clickable collapse arrow - vertically centered */}
             {expanded && (
-              <TouchableOpacity
+              <TouchableOpacity 
                 style={styles.collapseArrowButton}
                 onPress={handleCollapseArrowPress}
                 activeOpacity={0.7}
@@ -1633,9 +1572,10 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
           {/* Scrollable tabs */}
           <ScrollView
             style={styles.tabsContainer}
-            bounces={false}
+            bounces={true}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 100 }}
+            contentContainerStyle={{ paddingBottom: 120 }}
+            nestedScrollEnabled={true}
           >
             {tabs.map((tab, index) => (
               <View key={tab.id} style={styles.tabContainer}>
@@ -1956,17 +1896,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   tabContent: {
-    backgroundColor: "rgba(250, 250, 255, 1)",
-    paddingHorizontal: 24,
-    paddingVertical: 20,
-    borderBottomWidth: 1,
-    borderColor: "rgba(255, 0, 255, 0.1)",
-    borderLeftWidth: 3,
-    borderLeftColor: "rgba(255, 0, 255, 0.3)",
-    marginLeft: 12,
-    marginRight: 12,
-    marginBottom: 8,
-    borderRadius: 8,
+    flex: 1,
   },
   songsContainer: {
     flex: 1,
@@ -1983,18 +1913,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    marginBottom: 10,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 0, 255, 0.1)',
-    shadowColor: '#2a2882',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    paddingVertical: 12,
+    paddingHorizontal: 15,
+    backgroundColor: '#fff',
+    marginBottom: 8,
+    borderRadius: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
   songInfo: {
     flex: 1,
@@ -2002,10 +1930,10 @@ const styles = StyleSheet.create({
   },
   songTitle: {
     fontSize: 16,
-    fontFamily: 'Amiko-SemiBold',
-    color: '#2a2882',
-    marginBottom: 4,
-    letterSpacing: 0.3,
+    fontFamily: 'Amiko-Regular',
+    color: '#333',
+    fontWeight: '500',
+    marginBottom: 2,
   },
   songPriceSection: {
     flexDirection: 'row',
@@ -2120,10 +2048,10 @@ const styles = StyleSheet.create({
     fontFamily: 'Audiowide-Regular',
     color: '#fff',
   },
-  // Instagram-style action buttons - positioned above panel, avoiding follow button
+  // Modern Instagram-style action buttons with glassmorphism
   modernActionContainer: {
     position: 'absolute',
-    bottom: COLLAPSED_HEIGHT - 50,
+    bottom: 140,
     right: 20,
     alignItems: 'center',
     zIndex: 1000,
@@ -2178,14 +2106,16 @@ const styles = StyleSheet.create({
   },
   nameRatingOverlay: {
     position: 'absolute',
-    bottom: 20, // Lowered to sit just above collapsed panel
+    bottom: 0,
     left: 0,
     right: 0,
+    height: IMAGE_SECTION_HEIGHT,
+    justifyContent: 'flex-end',
+    paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
-    zIndex: 6,
   },
   scrollablePanel: {
     position: "absolute",
@@ -2233,15 +2163,9 @@ const styles = StyleSheet.create({
   },
   nameClickableArea: {
     flex: 1,
-    flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     paddingVertical: 8,
-  },
-  musicIcon: {
-    fontSize: 18,
-    color: "#fff",
-    marginLeft: 8,
   },
   collapseArrowButton: {
     position: "absolute",
@@ -2250,7 +2174,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    padding: 8,
+    backgroundColor: 'transparent', // Completely transparent background
   },
   swipeDownIndicator: {
     fontSize: 16,
@@ -2258,72 +2183,47 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     textAlign: 'center',
   },
-  // Swipe hint styles
-  swipeHintContainer: {
-    position: 'absolute',
-    bottom: 8,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-  },
-  swipeHintText: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.7)',
-    fontFamily: 'Amiko-Regular',
-    letterSpacing: 0.5,
-  },
-  swipeHintArrow: {
-    fontSize: 10,
-    color: 'rgba(255, 255, 255, 0.7)',
-  },
-  // Tab styles - matching bandPublicProfile.tsx
+  // Tab styles - matching profile.tsx
   tabContainer: {
     backgroundColor: "#fff",
   },
   dropdownTab: {
     height: TAB_HEIGHT,
     borderBottomWidth: 1,
-    borderColor: "rgba(0, 0, 0, 0.06)",
+    borderColor: "#f0f0f0",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
     backgroundColor: "#fff",
+    // Add subtle hover effect for better UX
+    activeOpacity: 0.7,
   },
   dropdownTabExpanded: {
-    backgroundColor: "rgba(255, 0, 255, 0.04)",
+    backgroundColor: "#f8f8f8",
     borderBottomColor: "#ff00ff",
-    borderBottomWidth: 2,
   },
   lastTab: {
     borderBottomWidth: 0,
   },
   dropdownText: {
-    fontSize: 17,
-    fontFamily: "Amiko-SemiBold",
-    color: "#2a2882",
+    fontSize: 18,
+    fontFamily: "Amiko-Regular",
+    color: "#333",
     textTransform: "capitalize",
-    letterSpacing: 0.5,
+    fontWeight: "500",
   },
   arrow: {
-    fontSize: 14,
+    fontSize: 16,
     color: "#ff00ff",
     fontWeight: "bold",
-    width: 28,
-    height: 28,
-    textAlign: 'center',
-    lineHeight: 28,
-    backgroundColor: 'rgba(255, 0, 255, 0.1)',
-    borderRadius: 14,
-    overflow: 'hidden',
   },
   dropdownContent: {
-    backgroundColor: "rgba(250, 250, 255, 0.5)",
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    backgroundColor: "#fff",
+    paddingHorizontal: 20,
+    paddingVertical: 15,
+    borderBottomWidth: 1,
+    borderColor: "#f0f0f0",
   },
   followButton: {
     position: 'absolute',
@@ -2366,46 +2266,42 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    marginBottom: 10,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(42, 40, 130, 0.08)',
-    shadowColor: '#2a2882',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    paddingVertical: 12,
+    paddingHorizontal: 15,
+    backgroundColor: '#f8f9fa',
+    marginBottom: 8,
+    borderRadius: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
   showInfo: {
     flex: 1,
     marginRight: 10,
   },
   showTitle: {
-    fontSize: 17,
-    fontFamily: 'Amiko-SemiBold',
-    color: '#2a2882',
-    marginBottom: 6,
-    letterSpacing: 0.3,
+    fontSize: 16,
+    fontFamily: 'Amiko-Regular',
+    color: '#333',
+    fontWeight: '600',
+    marginBottom: 4,
   },
   showDate: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: 'Amiko-Regular',
-    color: '#888',
-    marginBottom: 4,
-    letterSpacing: 0.2,
+    color: '#666',
+    marginBottom: 2,
   },
   showStatus: {
     fontSize: 12,
-    fontFamily: 'Amiko-SemiBold',
-    color: '#ff00ff',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontFamily: 'Amiko-Regular',
+    color: '#2a2882',
+    fontWeight: '600',
   },
   showArrow: {
-    fontSize: 20,
+    fontSize: 18,
     color: '#2a2882',
     fontWeight: 'bold',
   },
@@ -2765,53 +2661,36 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   
-  // Artist Rating Footer styles - Premium design matching bandPublicProfile
+  // Artist Rating Footer styles
   panelFooter: {
-    paddingVertical: 28,
-    paddingHorizontal: 24,
+    paddingVertical: 30,
+    paddingHorizontal: 20,
     alignItems: 'center',
-    backgroundColor: 'rgba(42, 40, 130, 0.08)',
+    backgroundColor: '#f8f9fa',
     marginTop: 20,
-    marginHorizontal: 12,
-    marginBottom: 20,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 0, 255, 0.15)',
-    shadowColor: '#ff00ff',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
+    borderTopWidth: 1,
+    borderTopColor: '#eee',
   },
   ratingTitle: {
-    fontSize: 16,
-    fontFamily: 'Amiko-SemiBold',
-    color: '#2a2882',
-    marginBottom: 14,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    fontSize: 18,
+    fontFamily: 'Amiko-Regular',
+    color: '#333',
+    marginBottom: 12,
+    fontWeight: '600',
   },
   starsContainer: {
     flexDirection: 'row',
-    marginBottom: 12,
-    padding: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.8)',
-    borderRadius: 16,
-    shadowColor: '#ff00ff',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
+    marginBottom: 8,
   },
   starIcon: {
-    fontSize: 28,
-    marginHorizontal: 3,
-    textShadowColor: 'rgba(255, 0, 255, 0.4)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
+    fontSize: 32,
+    marginHorizontal: 2,
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
   },
   ratingDetails: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: 'Amiko-Regular',
     color: '#666',
     textAlign: 'center',

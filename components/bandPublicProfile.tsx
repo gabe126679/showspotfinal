@@ -18,6 +18,7 @@ import {
 // No longer needed - using TouchableOpacity for collapse arrow
 // import { PanGestureHandler, State } from 'react-native-gesture-handler';
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, CommonActions } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
@@ -844,7 +845,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
         style={styles.playButton}
         onPress={() => handleSongPress(song)}
       >
-        <Text style={styles.playButtonText}>▶️</Text>
+        <Ionicons name="play" size={16} color="#fff" />
       </TouchableOpacity>
     </View>
   );
@@ -1183,7 +1184,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
                               setShowAlbumImageUploadModal(true);
                             }}
                           >
-                            <Text style={styles.albumEditImageButtonText}>📷</Text>
+                            <Ionicons name="camera-outline" size={14} color="#fff" />
                           </TouchableOpacity>
                         )}
                         {album.album_status === 'active' && (
@@ -1234,7 +1235,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
                               </Text>
                             </View>
                             <TouchableOpacity style={styles.albumSongPlayButton}>
-                              <Text style={styles.albumSongPlayText}>▶️</Text>
+                              <Ionicons name="play" size={14} color="#fff" />
                             </TouchableOpacity>
                           </TouchableOpacity>
                         ))}
@@ -1365,7 +1366,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="light-content" backgroundColor="#2a2882" />
         <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>⚠️</Text>
+          <Ionicons name="alert-circle-outline" size={50} color="#ff9800" style={styles.errorText} />
           <Text style={styles.errorMessage}>{error}</Text>
           <TouchableOpacity 
             style={styles.retryButton}
@@ -1454,7 +1455,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
                 colors={["#ff00ff20", "#2a288220"]}
                 style={styles.imagePlaceholder}
               >
-                <Text style={styles.placeholderIcon}>📷</Text>
+                <Ionicons name="camera-outline" size={32} color="#fff" style={styles.placeholderIcon} />
                 <Text style={styles.placeholderText}>No Image</Text>
                 <Text style={styles.placeholderSubtext}>Tap to upload</Text>
               </LinearGradient>
@@ -1527,7 +1528,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
             activeOpacity={0.7}
           >
             <View style={styles.instagramButtonInner}>
-              <Text style={styles.instagramStarIcon}>☆</Text>
+              <Ionicons name="star-outline" size={20} color="#fff" style={styles.instagramStarIcon} />
               <Text style={styles.instagramButtonLabel}>Rating</Text>
               <Text style={styles.instagramRatingInfo}>
                 {ratingInfo ? ratingInfo.currentRating.toFixed(1) : '0.0'} • {ratingInfo?.totalRaters || 0}
@@ -1553,7 +1554,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
               activeOpacity={0.7}
             >
               <View style={styles.instagramButtonInner}>
-                <Text style={styles.instagramPlusIcon}>🎸</Text>
+                <Ionicons name="megaphone-outline" size={20} color="#fff" style={styles.instagramPlusIcon} />
                 <Text style={styles.instagramButtonLabel}>Promote</Text>
               </View>
             </TouchableOpacity>
@@ -1586,7 +1587,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
             <Text style={styles.nameTextInside} numberOfLines={1}>
               {currentData.name}
             </Text>
-            <Text style={styles.musicIcon}>🎵</Text>
+            <Ionicons name="musical-note" size={16} color="#fff" style={styles.musicIcon} />
           </TouchableOpacity>
 
           {/* Visual handle indicator */}

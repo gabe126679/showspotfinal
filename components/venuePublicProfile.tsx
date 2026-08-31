@@ -18,6 +18,7 @@ import {
 // No longer needed - using TouchableOpacity for collapse arrow
 // import { PanGestureHandler, State } from 'react-native-gesture-handler';
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, CommonActions } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
@@ -835,7 +836,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
             activeOpacity={0.7}
           >
             <View style={styles.instagramButtonInner}>
-              <Text style={styles.instagramStarIcon}>☆</Text>
+              <Ionicons name="star-outline" size={20} color="#fff" style={styles.instagramStarIcon} />
               <Text style={styles.instagramButtonLabel}>Rating</Text>
               <Text style={styles.instagramRatingInfo}>
                 {ratingInfo ? ratingInfo.currentRating.toFixed(1) : '0.0'} • {ratingInfo?.totalRaters || 0}
@@ -872,7 +873,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
               <Text style={styles.nameTextInside} numberOfLines={1}>
                 {currentData.name}
               </Text>
-              <Text style={styles.venueIcon}>🏛️</Text>
+              <Ionicons name="business-outline" size={16} color="#fff" style={styles.venueIcon} />
             </TouchableOpacity>
 
             {/* Swipe hint - only show when collapsed */}

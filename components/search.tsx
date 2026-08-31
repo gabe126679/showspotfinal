@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   View,
   Text,
@@ -17,15 +17,19 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
+import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../lib/supabase";
+import { colors, fonts, spacing, borderRadius } from "../lib/theme";
 import EmptyState from "./EmptyState";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
+type ResultType = 'artist' | 'band' | 'venue';
+
 interface SearchResult {
   id: string;
   name: string;
-  type: 'artist' | 'band' | 'venue';
+  type: ResultType;
   image?: string;
   location?: string;
   memberCount?: number;
@@ -33,66 +37,108 @@ interface SearchResult {
   bio?: string;
 }
 
+const RESULT_LIMIT = 10;
+
 const Search = () => {
   const navigation = useNavigation();
-  
+
   // Search states
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [activeFilter, setActiveFilter] = useState<'all' | 'artist' | 'band' | 'venue'>('all');
-  
+  const [searchLoading, setSearchLoading] = useState(false);
+
+  // Discovery (browse) states
+  const [activeFilter, setActiveFilter] = useState<'all' | ResultType>('all');
+  const [artists, setArtists] = useState<SearchResult[]>([]);
+  const [bands, setBands] = useState<SearchResult[]>([]);
+  const [venues, setVenues] = useState<SearchResult[]>([]);
+  const [browseLoading, setBrowseLoading] = useState(true);
+
   // Animation refs
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const searchRef = useRef<TextInput>(null);
 
+  const isSearching = searchQuery.trim().length > 1;
+
   useEffect(() => {
-    // Fade in animation
     Animated.timing(fadeAnim, {
       toValue: 1,
       duration: 500,
       useNativeDriver: true,
     }).start();
-    
-    
-    // Test database connection
-    testDatabaseConnection();
   }, []);
 
-  const testDatabaseConnection = async () => {
+  // Load default browse lists once on mount, reusing the same table/column
+  // shape as performSearch below (no parallel data layer).
+  useEffect(() => {
+    loadBrowseLists();
+  }, []);
+
+  const loadBrowseLists = async () => {
+    setBrowseLoading(true);
     try {
-      console.log('Testing database connection...');
-      
-      // Test artists table
-      const { data: artistsTest, error: artistsError } = await supabase
-        .from('artists')
-        .select('*')
-        .limit(1);
-      console.log('Artists test:', { data: artistsTest, error: artistsError });
-      
-      // Test bands table
-      const { data: bandsTest, error: bandsError } = await supabase
-        .from('bands')
-        .select('*')
-        .limit(1);
-      console.log('Bands test:', { data: bandsTest, error: bandsError });
-      
-      // Test venues table
-      const { data: venuesTest, error: venuesError } = await supabase
-        .from('venues')
-        .select('*')
-        .limit(1);
-      console.log('Venues test:', { data: venuesTest, error: venuesError });
-      
+      const [artistsRes, bandsRes, venuesRes] = await Promise.all([
+        supabase
+          .from('artists')
+          .select('artist_id, artist_name, artist_profile_image, main_instrument')
+          .limit(RESULT_LIMIT),
+        supabase
+          .from('bands')
+          .select('band_id, band_name, band_profile_picture, band_description, band_members, band_status')
+          .limit(RESULT_LIMIT),
+        supabase
+          .from('venues')
+          .select('venue_id, venue_name, venue_profile_image, venue_address, venue_max_cap, venue_owner')
+          .limit(RESULT_LIMIT),
+      ]);
+
+      if (!artistsRes.error && artistsRes.data) {
+        setArtists(artistsRes.data.map(mapArtist));
+      }
+      if (!bandsRes.error && bandsRes.data) {
+        setBands(bandsRes.data.map(mapBand));
+      }
+      if (!venuesRes.error && venuesRes.data) {
+        setVenues(venuesRes.data.map(mapVenue));
+      }
     } catch (error) {
-      console.error('Database connection test failed:', error);
+      console.error('Error loading discovery lists:', error);
+    } finally {
+      setBrowseLoading(false);
     }
   };
 
-  // Debounced search function
+  const mapArtist = (artist: any): SearchResult => ({
+    id: artist.artist_id,
+    name: artist.artist_name,
+    type: 'artist',
+    image: artist.artist_profile_image,
+    bio: artist.main_instrument ? `Plays ${artist.main_instrument}` : undefined,
+  });
+
+  const mapBand = (band: any): SearchResult => ({
+    id: band.band_id,
+    name: band.band_name,
+    type: 'band',
+    image: band.band_profile_picture,
+    bio: band.band_description || `Status: ${band.band_status}`,
+    memberCount: band.band_members?.length || 0,
+  });
+
+  const mapVenue = (venue: any): SearchResult => ({
+    id: venue.venue_id,
+    name: venue.venue_name,
+    type: 'venue',
+    image: venue.venue_profile_image,
+    location: venue.venue_address?.address || venue.venue_address?.city || 'Location TBD',
+    capacity: parseInt(venue.venue_max_cap) || undefined,
+    bio: venue.venue_owner ? `Owned by ${venue.venue_owner}` : undefined,
+  });
+
+  // Debounced search
   useEffect(() => {
     const timeoutId = setTimeout(() => {
-      if (searchQuery.trim().length > 1) {
+      if (isSearching) {
         performSearch(searchQuery.trim());
       } else {
         setSearchResults([]);
@@ -100,101 +146,60 @@ const Search = () => {
     }, 300);
 
     return () => clearTimeout(timeoutId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery, activeFilter]);
 
   const performSearch = async (query: string) => {
-    setLoading(true);
-    console.log('Performing search for:', query, 'with filter:', activeFilter);
-    
+    setSearchLoading(true);
+
     try {
       const results: SearchResult[] = [];
 
-      // Search artists
       if (activeFilter === 'all' || activeFilter === 'artist') {
-        console.log('Searching artists...');
-        const { data: artists, error: artistError } = await supabase
+        const { data: artistsData, error: artistError } = await supabase
           .from('artists')
           .select('artist_id, artist_name, artist_profile_image, main_instrument')
           .ilike('artist_name', `%${query}%`)
-          .limit(10);
+          .limit(RESULT_LIMIT);
 
-        console.log('Artists query result:', { artists, error: artistError });
-
-        if (!artistError && artists) {
-          const artistResults = artists.map(artist => ({
-            id: artist.artist_id,
-            name: artist.artist_name,
-            type: 'artist' as const,
-            image: artist.artist_profile_image,
-            bio: artist.main_instrument ? `Plays ${artist.main_instrument}` : undefined,
-          }));
-          console.log('Mapped artist results:', artistResults);
-          results.push(...artistResults);
+        if (!artistError && artistsData) {
+          results.push(...artistsData.map(mapArtist));
         }
       }
 
-      // Search bands
       if (activeFilter === 'all' || activeFilter === 'band') {
-        console.log('Searching bands...');
-        const { data: bands, error: bandError } = await supabase
+        const { data: bandsData, error: bandError } = await supabase
           .from('bands')
           .select('band_id, band_name, band_profile_picture, band_description, band_members, band_status')
           .ilike('band_name', `%${query}%`)
-          .limit(10);
+          .limit(RESULT_LIMIT);
 
-        console.log('Bands query result:', { bands, error: bandError });
-
-        if (!bandError && bands) {
-          const bandResults = bands.map(band => ({
-            id: band.band_id,
-            name: band.band_name,
-            type: 'band' as const,
-            image: band.band_profile_picture,
-            bio: band.band_description || `Status: ${band.band_status}`,
-            memberCount: band.band_members?.length || 0,
-          }));
-          console.log('Mapped band results:', bandResults);
-          results.push(...bandResults);
+        if (!bandError && bandsData) {
+          results.push(...bandsData.map(mapBand));
         }
       }
 
-      // Search venues
       if (activeFilter === 'all' || activeFilter === 'venue') {
-        console.log('Searching venues...');
-        const { data: venues, error: venueError } = await supabase
+        const { data: venuesData, error: venueError } = await supabase
           .from('venues')
           .select('venue_id, venue_name, venue_profile_image, venue_address, venue_max_cap, venue_owner')
           .ilike('venue_name', `%${query}%`)
-          .limit(10);
+          .limit(RESULT_LIMIT);
 
-        console.log('Venues query result:', { venues, error: venueError });
-
-        if (!venueError && venues) {
-          const venueResults = venues.map(venue => ({
-            id: venue.venue_id,
-            name: venue.venue_name,
-            type: 'venue' as const,
-            image: venue.venue_profile_image,
-            location: venue.venue_address?.address || venue.venue_address?.city || 'Location TBD',
-            capacity: parseInt(venue.venue_max_cap) || undefined,
-            bio: venue.venue_owner ? `Owned by ${venue.venue_owner}` : undefined,
-          }));
-          console.log('Mapped venue results:', venueResults);
-          results.push(...venueResults);
+        if (!venueError && venuesData) {
+          results.push(...venuesData.map(mapVenue));
         }
       }
 
-      console.log('Total search results:', results);
       setSearchResults(results);
     } catch (error) {
       console.error('Search error:', error);
     } finally {
-      setLoading(false);
+      setSearchLoading(false);
     }
   };
 
-  const handleResultPress = (result: SearchResult) => {
-    // Navigate to appropriate profile
+  const handleResultPress = useCallback((result: SearchResult) => {
     switch (result.type) {
       case 'artist':
         navigation.navigate('ArtistPublicProfile' as never, { artist_id: result.id } as never);
@@ -206,8 +211,7 @@ const Search = () => {
         navigation.navigate('VenuePublicProfile' as never, { venue_id: result.id } as never);
         break;
     }
-  };
-
+  }, [navigation]);
 
   const clearSearch = () => {
     setSearchQuery("");
@@ -223,6 +227,7 @@ const Search = () => {
         activeFilter === filter && styles.activeFilterButton
       ]}
       onPress={() => setActiveFilter(filter)}
+      activeOpacity={0.75}
     >
       <Text style={[
         styles.filterButtonText,
@@ -233,11 +238,12 @@ const Search = () => {
     </TouchableOpacity>
   );
 
-  const renderSearchResult = (result: SearchResult) => (
+  const renderResultRow = (result: SearchResult) => (
     <TouchableOpacity
       key={`${result.type}-${result.id}`}
       style={styles.resultItem}
       onPress={() => handleResultPress(result)}
+      activeOpacity={0.75}
     >
       <Image
         source={{
@@ -252,9 +258,9 @@ const Search = () => {
           </Text>
           <View style={[
             styles.typeTag,
-            { backgroundColor: 
-              result.type === 'artist' ? '#ff00ff' : 
-              result.type === 'band' ? '#2a2882' : '#00ff00' 
+            { backgroundColor:
+              result.type === 'artist' ? colors.primary.magenta :
+              result.type === 'band' ? colors.primary.deepPurple : colors.status.success
             }
           ]}>
             <Text style={styles.typeTagText}>
@@ -262,50 +268,115 @@ const Search = () => {
             </Text>
           </View>
         </View>
-        
+
         {result.location && (
-          <Text style={styles.resultDetails} numberOfLines={1}>
-            📍 {result.location}
-          </Text>
+          <View style={styles.resultDetailRow}>
+            <Ionicons name="location-outline" size={13} color={colors.text.tertiary} />
+            <Text style={styles.resultDetails} numberOfLines={1}>{result.location}</Text>
+          </View>
         )}
-        
+
         {result.memberCount !== undefined && (
-          <Text style={styles.resultDetails}>
-            👥 {result.memberCount} members
-          </Text>
+          <View style={styles.resultDetailRow}>
+            <Ionicons name="people-outline" size={13} color={colors.text.tertiary} />
+            <Text style={styles.resultDetails}>{result.memberCount} members</Text>
+          </View>
         )}
-        
+
         {result.capacity && (
-          <Text style={styles.resultDetails}>
-            🏛️ Capacity: {result.capacity}
-          </Text>
+          <View style={styles.resultDetailRow}>
+            <Ionicons name="business-outline" size={13} color={colors.text.tertiary} />
+            <Text style={styles.resultDetails}>Capacity: {result.capacity}</Text>
+          </View>
         )}
-        
+
         {result.bio && (
           <Text style={styles.resultBio} numberOfLines={2}>
             {result.bio}
           </Text>
         )}
       </View>
-      
-      <Text style={styles.chevron}>›</Text>
+
+      <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
     </TouchableOpacity>
   );
 
+  const renderBrowseSection = (title: string, icon: keyof typeof Ionicons.glyphMap, items: SearchResult[]) => {
+    if (items.length === 0) return null;
+    return (
+      <View style={styles.browseSection} key={title}>
+        <View style={styles.browseSectionHeader}>
+          <Ionicons name={icon} size={16} color={colors.text.secondary} />
+          <Text style={styles.browseSectionTitle}>{title}</Text>
+        </View>
+        {items.map(renderResultRow)}
+      </View>
+    );
+  };
+
+  const renderDiscoveryContent = () => {
+    if (browseLoading) {
+      return (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={colors.primary.magenta} />
+          <Text style={styles.loadingText}>Loading discovery feed...</Text>
+        </View>
+      );
+    }
+
+    const hasAny = artists.length > 0 || bands.length > 0 || venues.length > 0;
+
+    if (!hasAny) {
+      return (
+        <EmptyState
+          icon="search"
+          title="Nothing to Discover Yet"
+          subtitle="Artists, bands, and venues will show up here as they join ShowSpot."
+          compact
+          style={styles.emptyStateContainer}
+        />
+      );
+    }
+
+    if (activeFilter === 'artist') {
+      return artists.length > 0
+        ? artists.map(renderResultRow)
+        : <EmptyState icon="music" title="No Artists Yet" compact style={styles.emptyStateContainer} />;
+    }
+    if (activeFilter === 'band') {
+      return bands.length > 0
+        ? bands.map(renderResultRow)
+        : <EmptyState icon="band" title="No Bands Yet" compact style={styles.emptyStateContainer} />;
+    }
+    if (activeFilter === 'venue') {
+      return venues.length > 0
+        ? venues.map(renderResultRow)
+        : <EmptyState icon="venue" title="No Venues Yet" compact style={styles.emptyStateContainer} />;
+    }
+
+    return (
+      <>
+        {renderBrowseSection('Artists', 'mic-outline', artists)}
+        {renderBrowseSection('Bands', 'people-outline', bands)}
+        {renderBrowseSection('Venues', 'business-outline', venues)}
+      </>
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#2a2882" />
-      
+      <StatusBar barStyle="light-content" backgroundColor={colors.background.dark} />
+
       {/* Header with gradient */}
       <LinearGradient
-        colors={["#2a2882", "#ff00ff"]}
+        colors={colors.gradients.header}
         style={styles.header}
       >
         <Text style={styles.headerTitle}>Discover</Text>
         <Text style={styles.headerSubtitle}>Find artists, bands & venues</Text>
       </LinearGradient>
 
-      <KeyboardAvoidingView 
+      <KeyboardAvoidingView
         style={styles.content}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
@@ -314,12 +385,12 @@ const Search = () => {
           {/* Search Bar */}
           <View style={styles.searchBarContainer}>
             <View style={styles.searchBar}>
-              <Text style={styles.searchIcon}>🔍</Text>
+              <Ionicons name="search" size={20} color={colors.text.tertiary} style={styles.searchIcon} />
               <TextInput
                 ref={searchRef}
                 style={styles.searchInput}
                 placeholder="Search artists, bands, venues..."
-                placeholderTextColor="#666"
+                placeholderTextColor={colors.text.tertiary}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 autoCorrect={false}
@@ -327,15 +398,15 @@ const Search = () => {
               />
               {searchQuery.length > 0 && (
                 <TouchableOpacity onPress={clearSearch} style={styles.clearButton}>
-                  <Text style={styles.clearButtonText}>✕</Text>
+                  <Ionicons name="close-circle" size={18} color={colors.text.tertiary} />
                 </TouchableOpacity>
               )}
             </View>
           </View>
 
           {/* Filter Buttons */}
-          <ScrollView 
-            horizontal 
+          <ScrollView
+            horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.filtersContainer}
             contentContainerStyle={styles.filtersContent}
@@ -347,25 +418,24 @@ const Search = () => {
           </ScrollView>
         </Animated.View>
 
-        {/* Results or Recent Searches */}
-        <ScrollView 
+        {/* Results or Discovery feed */}
+        <ScrollView
           style={styles.resultsContainer}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {loading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#ff00ff" />
-              <Text style={styles.loadingText}>Searching...</Text>
-            </View>
-          ) : searchQuery.trim().length > 1 ? (
-            searchResults.length > 0 ? (
+          {isSearching ? (
+            searchLoading ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={colors.primary.magenta} />
+                <Text style={styles.loadingText}>Searching...</Text>
+              </View>
+            ) : searchResults.length > 0 ? (
               <>
                 <Text style={styles.sectionTitle}>
                   {searchResults.length} result{searchResults.length !== 1 ? 's' : ''} for "{searchQuery}"
                 </Text>
-                {console.log('Rendering search results:', searchResults)}
-                {searchResults.map(renderSearchResult)}
+                {searchResults.map(renderResultRow)}
               </>
             ) : (
               <EmptyState
@@ -379,21 +449,9 @@ const Search = () => {
               />
             )
           ) : (
-            <View style={styles.tipsContainer}>
-                <Text style={styles.sectionTitle}>Search Tips</Text>
-                <View style={styles.tipItem}>
-                  <Text style={styles.tipEmoji}>🎤</Text>
-                  <Text style={styles.tipText}>Find your favorite artists and discover new music</Text>
-                </View>
-                <View style={styles.tipItem}>
-                  <Text style={styles.tipEmoji}>🎸</Text>
-                  <Text style={styles.tipText}>Explore bands and see upcoming shows</Text>
-                </View>
-                <View style={styles.tipItem}>
-                  <Text style={styles.tipEmoji}>🏛️</Text>
-                  <Text style={styles.tipText}>Discover venues hosting live music events</Text>
-                </View>
-              </View>
+            <View style={styles.discoveryContainer}>
+              {renderDiscoveryContent()}
+            </View>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -404,101 +462,94 @@ const Search = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: colors.background.dark,
   },
   header: {
     paddingTop: Platform.OS === 'ios' ? 20 : 30,
     paddingBottom: 20,
-    paddingHorizontal: 20,
-    borderBottomLeftRadius: 25,
-    borderBottomRightRadius: 25,
+    paddingHorizontal: spacing.xl,
+    borderBottomLeftRadius: borderRadius['2xl'],
+    borderBottomRightRadius: borderRadius['2xl'],
   },
   headerTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#fff',
-    fontFamily: 'Audiowide-Regular',
+    fontSize: fonts.size['2xl'],
+    fontFamily: fonts.family.semiBold,
+    color: colors.text.primary,
     textAlign: 'center',
   },
   headerSubtitle: {
-    fontSize: 16,
+    fontSize: fonts.size.base,
     color: 'rgba(255, 255, 255, 0.8)',
     textAlign: 'center',
     marginTop: 5,
-    fontFamily: 'Amiko-Regular',
+    fontFamily: fonts.family.regular,
   },
   content: {
     flex: 1,
   },
   searchSection: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 10,
-    backgroundColor: '#fff',
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.sm,
+    backgroundColor: colors.background.dark,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: colors.interactive.border,
   },
   searchBarContainer: {
-    marginBottom: 15,
+    marginBottom: spacing.base,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8f9fa',
-    borderRadius: 25,
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    borderWidth: 2,
-    borderColor: '#e9ecef',
+    backgroundColor: colors.background.card,
+    borderRadius: borderRadius.xl,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.interactive.border,
   },
   searchIcon: {
-    fontSize: 20,
-    marginRight: 15,
+    marginRight: spacing.md,
   },
   searchInput: {
     flex: 1,
-    fontSize: 16,
-    color: '#333',
-    fontFamily: 'Amiko-Regular',
+    fontSize: fonts.size.base,
+    color: colors.text.primary,
+    fontFamily: fonts.family.regular,
   },
   clearButton: {
-    padding: 5,
-  },
-  clearButtonText: {
-    fontSize: 18,
-    color: '#666',
+    padding: spacing.xs,
   },
   filtersContainer: {
-    marginBottom: 5,
+    marginBottom: spacing.xs,
   },
   filtersContent: {
-    paddingRight: 20,
+    paddingRight: spacing.xl,
   },
   filterButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    marginRight: 10,
-    borderRadius: 20,
-    backgroundColor: '#e9ecef',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    marginRight: spacing.sm,
+    borderRadius: borderRadius.xl,
+    backgroundColor: colors.background.card,
     borderWidth: 1,
-    borderColor: '#dee2e6',
+    borderColor: colors.interactive.border,
   },
   activeFilterButton: {
-    backgroundColor: '#ff00ff',
-    borderColor: '#ff00ff',
+    backgroundColor: colors.primary.magenta,
+    borderColor: colors.primary.magenta,
   },
   filterButtonText: {
-    fontSize: 14,
-    color: '#666',
-    fontWeight: '600',
-    fontFamily: 'Amiko-Regular',
+    fontSize: fonts.size.md,
+    color: colors.text.secondary,
+    fontFamily: fonts.family.semiBold,
   },
   activeFilterButtonText: {
-    color: '#fff',
+    color: colors.text.primary,
   },
   resultsContainer: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: spacing.xl,
   },
   loadingContainer: {
     flex: 1,
@@ -507,36 +558,52 @@ const styles = StyleSheet.create({
     paddingTop: 100,
   },
   loadingText: {
-    fontSize: 16,
-    color: '#666',
-    marginTop: 15,
-    fontFamily: 'Amiko-Regular',
+    fontSize: fonts.size.base,
+    color: colors.text.secondary,
+    marginTop: spacing.base,
+    fontFamily: fonts.family.regular,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-    marginVertical: 20,
-    fontFamily: 'Amiko-Regular',
+    fontSize: fonts.size.lg,
+    fontFamily: fonts.family.semiBold,
+    color: colors.text.primary,
+    marginVertical: spacing.xl,
+  },
+  discoveryContainer: {
+    paddingTop: spacing.base,
+    paddingBottom: 100,
+  },
+  browseSection: {
+    marginBottom: spacing.lg,
+  },
+  browseSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  browseSectionTitle: {
+    fontSize: fonts.size.md,
+    fontFamily: fonts.family.semiBold,
+    color: colors.text.secondary,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
   },
   resultItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 15,
-    marginBottom: 10,
-    borderRadius: 15,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    backgroundColor: colors.background.card,
+    padding: spacing.base,
+    marginBottom: spacing.sm,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.interactive.border,
   },
   resultImage: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    marginRight: 15,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    marginRight: spacing.base,
   },
   resultInfo: {
     flex: 1,
@@ -545,75 +612,46 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 5,
+    marginBottom: spacing.xs,
   },
   resultName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
+    fontSize: fonts.size.lg,
+    fontFamily: fonts.family.semiBold,
+    color: colors.text.primary,
     flex: 1,
-    marginRight: 10,
-    fontFamily: 'Amiko-Regular',
+    marginRight: spacing.sm,
   },
   typeTag: {
-    paddingHorizontal: 8,
+    paddingHorizontal: spacing.sm,
     paddingVertical: 4,
-    borderRadius: 12,
+    borderRadius: borderRadius.md,
   },
   typeTagText: {
-    fontSize: 12,
-    color: '#fff',
-    fontWeight: 'bold',
-    fontFamily: 'Amiko-Regular',
+    fontSize: fonts.size.xs,
+    color: colors.text.primary,
+    fontFamily: fonts.family.bold,
+  },
+  resultDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginBottom: 3,
   },
   resultDetails: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 3,
-    fontFamily: 'Amiko-Regular',
+    fontSize: fonts.size.sm,
+    color: colors.text.secondary,
+    fontFamily: fonts.family.regular,
   },
   resultBio: {
-    fontSize: 13,
-    color: '#888',
-    marginTop: 5,
+    fontSize: fonts.size.sm,
+    color: colors.text.tertiary,
+    marginTop: spacing.xs,
     fontStyle: 'italic',
-    fontFamily: 'Amiko-Regular',
-  },
-  chevron: {
-    fontSize: 24,
-    color: '#ccc',
-    marginLeft: 10,
+    fontFamily: fonts.family.regular,
   },
   emptyStateContainer: {
     paddingTop: 40,
     paddingBottom: 40,
-  },
-  tipsContainer: {
-    marginTop: 20,
-    paddingBottom: 100,
-  },
-  tipItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 15,
-    marginBottom: 10,
-    borderRadius: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  tipEmoji: {
-    fontSize: 24,
-    marginRight: 15,
-  },
-  tipText: {
-    fontSize: 15,
-    color: '#666',
-    flex: 1,
-    fontFamily: 'Amiko-Regular',
   },
 });
 

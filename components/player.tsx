@@ -16,6 +16,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { LinearGradient } from 'expo-linear-gradient';
+import {
+  createAudioPlayer,
+  setAudioModeAsync,
+  AudioPlayer as ExpoAudioPlayer,
+  AudioStatus,
+} from 'expo-audio';
 import { supabase } from '../lib/supabase';
 import PlaylistModal from './PlaylistModal';
 import EmptyState from './EmptyState';
@@ -59,24 +65,17 @@ interface MusicPlayerContextType {
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | null>(null);
 
-// Simple HTML5 Audio wrapper for Expo Go compatibility
+// HTML5 Audio wrapper used on web
 class WebAudioPlayer {
   private audio: HTMLAudioElement | null = null;
   private onProgress: ((currentTime: number, duration: number) => void) | null = null;
   private onEnded: (() => void) | null = null;
   private onStateChange: ((isPlaying: boolean) => void) | null = null;
-  private progressInterval: NodeJS.Timeout | null = null;
 
   constructor() {
-    // Only create audio element on web/in browser context
-    if (Platform.OS === 'web' || typeof Audio !== 'undefined') {
-      try {
-        this.audio = new Audio();
-        this.setupEventListeners();
-      } catch (error) {
-        console.log('HTML5 Audio not available, using simulation mode');
-        this.audio = null;
-      }
+    if (typeof Audio !== 'undefined') {
+      this.audio = new Audio();
+      this.setupEventListeners();
     }
   }
 
@@ -120,75 +119,26 @@ class WebAudioPlayer {
   }
 
   async loadAndPlay(url: string): Promise<void> {
-    if (this.audio) {
-      // Real HTML5 Audio
-      this.audio.src = url;
-      try {
-        await this.audio.play();
-      } catch (error) {
-        console.warn('Audio play failed, falling back to simulation:', error);
-        this.simulatePlayback(url);
-      }
-    } else {
-      // Simulate playback for non-web environments
-      this.simulatePlayback(url);
+    if (!this.audio) return;
+    this.audio.src = url;
+    try {
+      await this.audio.play();
+    } catch (error) {
+      console.warn('Audio play failed:', error);
     }
-  }
-
-  private simulatePlayback(url: string) {
-    // Clear any existing interval
-    if (this.progressInterval) {
-      clearInterval(this.progressInterval);
-    }
-
-    // Simulate 3-minute song
-    const duration = 180; // seconds
-    let currentTime = 0;
-    
-    if (this.onProgress) {
-      this.onProgress(0, duration);
-    }
-    if (this.onStateChange) {
-      this.onStateChange(true);
-    }
-
-    this.progressInterval = setInterval(() => {
-      currentTime += 1;
-      if (this.onProgress) {
-        this.onProgress(currentTime, duration);
-      }
-      
-      if (currentTime >= duration) {
-        this.stop();
-        if (this.onEnded) this.onEnded();
-      }
-    }, 1000);
   }
 
   async play(): Promise<void> {
-    if (this.audio) {
-      try {
-        await this.audio.play();
-      } catch (error) {
-        console.warn('Audio play failed:', error);
-      }
-    } else if (this.progressInterval) {
-      // Resume simulation
-      if (this.onStateChange) this.onStateChange(true);
+    if (!this.audio) return;
+    try {
+      await this.audio.play();
+    } catch (error) {
+      console.warn('Audio play failed:', error);
     }
   }
 
   pause(): void {
-    if (this.audio) {
-      this.audio.pause();
-    } else {
-      // Pause simulation
-      if (this.progressInterval) {
-        clearInterval(this.progressInterval);
-        this.progressInterval = null;
-      }
-      if (this.onStateChange) this.onStateChange(false);
-    }
+    this.audio?.pause();
   }
 
   stop(): void {
@@ -196,38 +146,22 @@ class WebAudioPlayer {
       this.audio.pause();
       this.audio.currentTime = 0;
     }
-    if (this.progressInterval) {
-      clearInterval(this.progressInterval);
-      this.progressInterval = null;
-    }
     if (this.onStateChange) this.onStateChange(false);
   }
 
   getCurrentTime(): number {
-    if (this.audio) {
-      return this.audio.currentTime;
-    }
-    return 0;
+    return this.audio?.currentTime ?? 0;
   }
 
   getDuration(): number {
-    if (this.audio) {
-      return this.audio.duration || 0;
-    }
-    return 180; // Default to 3 minutes for simulation
+    return this.audio?.duration || 0;
   }
 
   isPlaying(): boolean {
-    if (this.audio) {
-      return !this.audio.paused && !this.audio.ended;
-    }
-    return this.progressInterval !== null;
+    return !!this.audio && !this.audio.paused && !this.audio.ended;
   }
 
   destroy() {
-    if (this.progressInterval) {
-      clearInterval(this.progressInterval);
-    }
     if (this.audio) {
       this.audio.pause();
       this.audio.removeEventListener('loadedmetadata', () => {});
@@ -239,6 +173,85 @@ class WebAudioPlayer {
   }
 }
 
+// expo-audio wrapper used on iOS/Android
+class NativeAudioPlayer {
+  private player: ExpoAudioPlayer | null = null;
+  private subscription: { remove: () => void } | null = null;
+  private onProgress: ((currentTime: number, duration: number) => void) | null = null;
+  private onEnded: (() => void) | null = null;
+  private onStateChange: ((isPlaying: boolean) => void) | null = null;
+
+  constructor() {
+    this.player = createAudioPlayer(null, { updateInterval: 500 });
+    this.subscription = this.player.addListener('playbackStatusUpdate', (status: AudioStatus) => {
+      if (this.onProgress) {
+        this.onProgress(status.currentTime, status.duration);
+      }
+      if (this.onStateChange) {
+        this.onStateChange(status.playing);
+      }
+      if (status.didJustFinish && this.onEnded) {
+        this.onEnded();
+      }
+    });
+  }
+
+  setEventHandlers(
+    onProgress: (currentTime: number, duration: number) => void,
+    onEnded: () => void,
+    onStateChange: (isPlaying: boolean) => void
+  ) {
+    this.onProgress = onProgress;
+    this.onEnded = onEnded;
+    this.onStateChange = onStateChange;
+  }
+
+  async loadAndPlay(url: string): Promise<void> {
+    if (!this.player) return;
+    this.player.replace({ uri: url });
+    this.player.play();
+  }
+
+  async play(): Promise<void> {
+    this.player?.play();
+  }
+
+  pause(): void {
+    this.player?.pause();
+  }
+
+  stop(): void {
+    if (this.player) {
+      this.player.pause();
+      this.player.seekTo(0);
+    }
+    if (this.onStateChange) this.onStateChange(false);
+  }
+
+  getCurrentTime(): number {
+    return this.player?.currentTime ?? 0;
+  }
+
+  getDuration(): number {
+    return this.player?.duration ?? 0;
+  }
+
+  isPlaying(): boolean {
+    return this.player?.playing ?? false;
+  }
+
+  destroy() {
+    this.subscription?.remove();
+    this.subscription = null;
+    if (this.player) {
+      this.player.remove();
+      this.player = null;
+    }
+  }
+}
+
+type PlaybackEngine = WebAudioPlayer | NativeAudioPlayer;
+
 export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentSong, setCurrentSong] = useState<Song | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -249,13 +262,32 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   
-  const playerRef = useRef<WebAudioPlayer | null>(null);
+  const playerRef = useRef<PlaybackEngine | null>(null);
   const isTransitioningRef = useRef(false);
+  const isRepeatOnRef = useRef(isRepeatOn);
+  const currentUrlRef = useRef('');
+  const nextSongRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    isRepeatOnRef.current = isRepeatOn;
+  }, [isRepeatOn]);
 
   useEffect(() => {
     // Initialize player
-    playerRef.current = new WebAudioPlayer();
-    
+    if (Platform.OS === 'web') {
+      playerRef.current = new WebAudioPlayer();
+    } else {
+      // Allow playback even when the iOS silent switch is enabled
+      setAudioModeAsync({
+        playsInSilentMode: true,
+        shouldPlayInBackground: false,
+        interruptionMode: 'duckOthers',
+        allowsRecording: false,
+      }).catch((error) => console.warn('Failed to set audio mode:', error));
+
+      playerRef.current = new NativeAudioPlayer();
+    }
+
     playerRef.current.setEventHandlers(
       (currentTime, duration) => {
         setProgress(currentTime * 1000); // Convert to milliseconds
@@ -263,10 +295,10 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       },
       () => {
         // Song ended
-        if (!isRepeatOn && !isTransitioningRef.current) {
-          nextSong();
-        } else if (isRepeatOn && playerRef.current) {
-          playerRef.current.loadAndPlay(playerRef.current.audio?.src || '');
+        if (isRepeatOnRef.current && playerRef.current && currentUrlRef.current) {
+          playerRef.current.loadAndPlay(currentUrlRef.current);
+        } else if (!isTransitioningRef.current) {
+          nextSongRef.current();
         }
       },
       (playing) => {
@@ -277,9 +309,10 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return () => {
       if (playerRef.current) {
         playerRef.current.destroy();
+        playerRef.current = null;
       }
     };
-  }, [isRepeatOn]);
+  }, []);
 
   // Helper function to get proper audio URL
   const getAudioUrl = async (filePath: string): Promise<string> => {
@@ -353,6 +386,7 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       // Get the proper audio URL
       const audioUrl = await getAudioUrl(song.song_file);
       console.log('Setting audio URL:', audioUrl);
+      currentUrlRef.current = audioUrl;
 
       setCurrentSong(song);
       setProgress(0);
@@ -400,6 +434,10 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       await playSong(nextSong, playlistQueue);
     }
   };
+
+  useEffect(() => {
+    nextSongRef.current = nextSong;
+  });
 
   const previousSong = async () => {
     if (playlistQueue.length > 0 && !isTransitioningRef.current) {

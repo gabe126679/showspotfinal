@@ -108,7 +108,7 @@ export default function App() {
                   initialRouteName="InitialOnboarding"
                   screenOptions={{ headerShown: false }}
                 >
-                  <Stack.Screen name="InitialOnboarding" component={InitialOnboarding} />
+                  <Stack.Screen name="InitialOnboarding" component={WelcomeScreen} />
                   <Stack.Screen name="Welcome" component={WelcomeScreen} />
                   <Stack.Screen name="UserTypeSelection" component={UserTypeSelection} />
                   <Stack.Screen name="Login" component={LogIn} />

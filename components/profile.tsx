@@ -322,7 +322,13 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
   // Fetch profile data
   useEffect(() => {
     const fetchProfileData = async () => {
-      setLoading(true);
+    setLoading(true);
+    setError(null);
+
+    if (isGuest) {
+      setLoading(false);
+      return;
+    }
       try {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
         if (sessionError) throw sessionError;

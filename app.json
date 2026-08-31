@@ -19,14 +19,19 @@
       "requireFullScreen": true,
       "jsEngine": "jsc",
       "infoPlist": {
-        "UIDeviceFamily": [1],
+        "UIDeviceFamily": [
+          1
+        ],
         "NSLocationWhenInUseUsageDescription": "ShowSpot uses your location to discover live music venues and shows near you.",
         "NSCameraUsageDescription": "ShowSpot needs camera access to let you upload profile photos and venue images.",
         "NSPhotoLibraryUsageDescription": "ShowSpot needs access to your photos to let you upload profile and venue images.",
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleURLTypes": [
           {
-            "CFBundleURLSchemes": ["com.showspot.app", "showspot"]
+            "CFBundleURLSchemes": [
+              "com.showspot.app",
+              "showspot"
+            ]
           }
         ]
       }
@@ -57,7 +62,10 @@
               "scheme": "com.showspot.app"
             }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ]
     },
@@ -65,7 +73,8 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-audio"
     ],
     "extra": {
       "router": {},

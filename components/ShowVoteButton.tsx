@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   TouchableOpacity,
   Text,
@@ -6,9 +6,12 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
+  Animated,
 } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { showVotingService, VoteResult } from '../services/showVotingService';
+
+const TRANSITION_DURATION = 250;
 
 interface ShowVoteButtonProps {
   showId: string;
@@ -31,6 +34,10 @@ const ShowVoteButton: React.FC<ShowVoteButtonProps> = ({
   const [loading, setLoading] = useState(true);
   const [voting, setVoting] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [showCheck, setShowCheck] = useState(false);
+
+  // 0 = showing the vote button/count, 1 = showing the confirmation check
+  const crossFade = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     loadVoteInfo();
@@ -39,21 +46,30 @@ const ShowVoteButton: React.FC<ShowVoteButtonProps> = ({
   const loadVoteInfo = async () => {
     try {
       setLoading(true);
-      
+
       // Get current user
       const { data: { user } } = await supabase.auth.getUser();
       setCurrentUser(user);
-      
+
       if (!user) {
         setVoteInfo({ hasVoted: false, voteCount: 0 });
         return;
       }
 
       const result = await showVotingService.getVoteInfo(showId, user.id);
-      
+
       if (result.success && result.data) {
         setVoteInfo(result.data);
         onVoteUpdate?.(result.data);
+
+        // If the user already voted, render the check state directly (no animation)
+        if (result.data.hasVoted) {
+          setShowCheck(true);
+          crossFade.setValue(1);
+        } else {
+          setShowCheck(false);
+          crossFade.setValue(0);
+        }
       } else {
         console.error('Error loading vote info:', result.error);
         setVoteInfo({ hasVoted: false, voteCount: 0 });
@@ -66,6 +82,14 @@ const ShowVoteButton: React.FC<ShowVoteButtonProps> = ({
     }
   };
 
+  const animateTo = (toValue: number) => {
+    Animated.timing(crossFade, {
+      toValue,
+      duration: TRANSITION_DURATION,
+      useNativeDriver: true,
+    }).start();
+  };
+
   const handleVote = async () => {
     if (!currentUser) {
       Alert.alert('Login Required', 'You must be logged in to vote for shows');
@@ -73,28 +97,32 @@ const ShowVoteButton: React.FC<ShowVoteButtonProps> = ({
     }
 
     if (voteInfo.hasVoted) {
-      Alert.alert('Already Voted', 'You have already voted for this show');
       return;
     }
 
+    // Optimistically show the confirmation state right away
+    setVoting(true);
+    setShowCheck(true);
+    animateTo(1);
+
     try {
-      setVoting(true);
-      
       const result = await showVotingService.voteForShow(showId, currentUser.id);
-      
-      if (result.success && result.data) {
-        if (result.data.voteAdded) {
-          setVoteInfo(result.data);
-          onVoteUpdate?.(result.data);
-          Alert.alert('Vote Submitted', 'Thank you for voting for this show!');
-        } else {
-          Alert.alert('Already Voted', 'You have already voted for this show');
-        }
+
+      if (result.success && result.data && result.data.voteAdded) {
+        setVoteInfo(result.data);
+        onVoteUpdate?.(result.data);
       } else {
-        Alert.alert('Vote Failed', result.error || 'Something went wrong while voting');
+        // Vote wasn't recorded (already voted server-side, or failed) - revert
+        setShowCheck(false);
+        animateTo(0);
+        if (!(result.success && result.data)) {
+          Alert.alert('Vote Failed', result.error || 'Something went wrong while voting');
+        }
       }
     } catch (error) {
       console.error('Error voting:', error);
+      setShowCheck(false);
+      animateTo(0);
       Alert.alert('Error', 'Something went wrong while voting');
     } finally {
       setVoting(false);
@@ -109,34 +137,45 @@ const ShowVoteButton: React.FC<ShowVoteButtonProps> = ({
     );
   }
 
+  const buttonOpacity = crossFade.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0],
+  });
+  const checkOpacity = crossFade;
+
   return (
     <View style={[styles.container, style]}>
-      <TouchableOpacity
-        style={[
-          styles.voteButton,
-          voteInfo.hasVoted && styles.votedButton,
-          voting && styles.votingButton,
-          buttonStyle
-        ]}
-        onPress={handleVote}
-        disabled={voteInfo.hasVoted || voting || !currentUser}
-      >
-        {voting ? (
-          <ActivityIndicator size="small" color="#fff" />
-        ) : (
-          <Text style={[
-            styles.voteButtonText,
-            voteInfo.hasVoted && styles.votedButtonText,
-            textStyle
-          ]}>
-            {voteInfo.hasVoted ? '✓ Voted' : '👍 Vote'}
+      <View style={styles.stack}>
+        <Animated.View
+          style={[styles.stackLayer, { opacity: buttonOpacity }]}
+          pointerEvents={showCheck ? 'none' : 'auto'}
+        >
+          <TouchableOpacity
+            style={[styles.voteButton, voting && styles.votingButton, buttonStyle]}
+            onPress={handleVote}
+            disabled={voteInfo.hasVoted || voting || !currentUser}
+          >
+            {voting ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Text style={[styles.voteButtonText, textStyle]}>Vote</Text>
+            )}
+          </TouchableOpacity>
+
+          <Text style={[styles.voteCount, countStyle]}>
+            {voteInfo.voteCount} vote{voteInfo.voteCount !== 1 ? 's' : ''}
           </Text>
-        )}
-      </TouchableOpacity>
-      
-      <Text style={[styles.voteCount, countStyle]}>
-        {voteInfo.voteCount} vote{voteInfo.voteCount !== 1 ? 's' : ''}
-      </Text>
+        </Animated.View>
+
+        <Animated.View
+          style={[styles.stackLayer, styles.checkLayer, { opacity: checkOpacity }]}
+          pointerEvents="none"
+        >
+          <View style={styles.checkCircle}>
+            <Text style={styles.checkMark}>✓</Text>
+          </View>
+        </Animated.View>
+      </View>
     </View>
   );
 };
@@ -145,6 +184,23 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  stack: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 80,
+    minHeight: 44,
+  },
+  stackLayer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
   voteButton: {
     backgroundColor: '#ff00ff',
@@ -155,9 +211,6 @@ const styles = StyleSheet.create({
     minWidth: 80,
     alignItems: 'center',
   },
-  votedButton: {
-    backgroundColor: '#28a745',
-  },
   votingButton: {
     opacity: 0.7,
   },
@@ -166,13 +219,23 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  votedButtonText: {
-    color: '#fff',
-  },
   voteCount: {
     fontSize: 11,
     color: '#666',
     textAlign: 'center',
+  },
+  checkCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#28a745',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkMark: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
   },
 });
 

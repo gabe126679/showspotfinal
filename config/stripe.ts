@@ -1,18 +1,30 @@
 // Stripe configuration for ShowSpot
 // import { loadStripe } from '@stripe/stripe-js'; // Web-only, not needed for React Native
 
+// Real payment processing requires a backend that creates Stripe PaymentIntents
+// server-side (EXPO_PUBLIC_API_URL + /create-payment-intent, /verify-payment).
+// That backend does not exist yet, so every "paid" purchase flow currently
+// grants the item for free via a mock payment intent - unacceptable for a
+// public release. PAYMENTS_LIVE gates the paid-purchase UI/actions in
+// TicketPurchaseModal, SongPurchaseModal, AlbumPurchaseModal, and TipModal so
+// none of them can grant paid content without a real charge. Free items
+// (price = $0) are unaffected - they never touch payment processing.
+// Flip this back to true only once a real backend is wired up and
+// IS_TEST_MODE below is set to false.
+export const PAYMENTS_LIVE = false;
+
 // Stripe configuration - using test keys for development
 export const STRIPE_CONFIG = {
   // Test mode public key
   PUBLIC_KEY: process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY || 'pk_test_placeholder',
-  
+
   // IMPORTANT: Never include secret keys in frontend code!
   // Secret keys should only exist on your backend server
   // SECRET_KEY: 'sk_test_...' // <- REMOVED FOR SECURITY
-  
+
   // Dashboard URL for reference
   DASHBOARD_URL: 'https://dashboard.stripe.com/b/acct_1RSxsJBXbEDo51IX',
-  
+
   // Test mode settings
   IS_TEST_MODE: true,
   

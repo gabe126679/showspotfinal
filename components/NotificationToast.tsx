@@ -145,7 +145,7 @@ const NotificationToast: React.FC<NotificationToastProps> = ({
     }
   };
 
-  const getGradientColors = (type: string = 'default') => {
+  const getGradientColors = (type: string = 'default'): [string, string] => {
     switch (type) {
       case 'success':
         return ['#4CAF50', '#45a049'];

@@ -16,6 +16,7 @@ import { supabase } from '../lib/supabase';
 import { albumService, Album } from '../services/albumService';
 import { useUser } from '../context/userContext';
 import AuthPromptModal from './AuthPromptModal';
+import { PAYMENTS_LIVE } from '../config/stripe';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -184,24 +185,37 @@ const AlbumPurchaseModal: React.FC<AlbumPurchaseModalProps> = ({
 
           {/* Purchase Button */}
           <View style={styles.buttonContainer}>
-            <TouchableOpacity
-              style={[styles.purchaseButton, loading && styles.purchaseButtonDisabled]}
-              onPress={handlePurchase}
-              disabled={loading}
-            >
-              <LinearGradient
-                colors={isFree ? ['#28a745', '#20c997'] : ['#ff00ff', '#2a2882']}
-                style={styles.purchaseButtonGradient}
-              >
-                {loading ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
+            {!isFree && !PAYMENTS_LIVE ? (
+              <View style={[styles.purchaseButton, styles.purchaseButtonDisabled]}>
+                <LinearGradient
+                  colors={['#999', '#777']}
+                  style={styles.purchaseButtonGradient}
+                >
                   <Text style={styles.purchaseButtonText}>
-                    {isFree ? '📥 Download Free' : `💳 Purchase for $${album.album_price}`}
+                    Purchases Coming Soon
                   </Text>
-                )}
-              </LinearGradient>
-            </TouchableOpacity>
+                </LinearGradient>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={[styles.purchaseButton, loading && styles.purchaseButtonDisabled]}
+                onPress={handlePurchase}
+                disabled={loading}
+              >
+                <LinearGradient
+                  colors={isFree ? ['#28a745', '#20c997'] : ['#ff00ff', '#2a2882']}
+                  style={styles.purchaseButtonGradient}
+                >
+                  {loading ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Text style={styles.purchaseButtonText}>
+                      {isFree ? '📥 Download Free' : `💳 Purchase for $${album.album_price}`}
+                    </Text>
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity
               style={styles.cancelButton}

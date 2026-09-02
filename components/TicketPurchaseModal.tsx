@@ -19,7 +19,7 @@ import { formatShowDate } from '../utils/dateUtils';
 import { useUser } from '../context/userContext';
 import AuthPromptModal from './AuthPromptModal';
 import { ToastManager } from './Toast';
-import { STRIPE_CONFIG } from '../config/stripe';
+import { STRIPE_CONFIG, PAYMENTS_LIVE } from '../config/stripe';
 
 // Conditionally import Stripe hook - not available in Expo Go
 let useStripe: () => { initPaymentSheet: any; presentPaymentSheet: any } = () => ({
@@ -311,8 +311,13 @@ const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
             </View>
 
             <View style={styles.buttonContainer}>
-              {/* Show appropriate button based on mode and Stripe availability */}
-              {(STRIPE_CONFIG.IS_TEST_MODE || !initPaymentSheet) ? (
+              {!PAYMENTS_LIVE ? (
+                <View style={[styles.purchaseButton, styles.disabledButton]}>
+                  <Text style={styles.purchaseButtonText}>
+                    Ticket Purchases Coming Soon
+                  </Text>
+                </View>
+              ) : (STRIPE_CONFIG.IS_TEST_MODE || !initPaymentSheet) ? (
                 <TouchableOpacity
                   style={[styles.purchaseButton, loading && styles.disabledButton]}
                   onPress={handleTestPurchase}
@@ -351,7 +356,13 @@ const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
               </TouchableOpacity>
             </View>
 
-            {(STRIPE_CONFIG.IS_TEST_MODE || !initPaymentSheet) && (
+            {!PAYMENTS_LIVE && (
+              <Text style={styles.testModeText}>
+                Ticket purchasing isn't available in this version yet.
+              </Text>
+            )}
+
+            {PAYMENTS_LIVE && (STRIPE_CONFIG.IS_TEST_MODE || !initPaymentSheet) && (
               <Text style={styles.testModeText}>
                 {!initPaymentSheet ? 'Dev mode - Stripe requires production build' : 'Test mode - No real charges'}
               </Text>

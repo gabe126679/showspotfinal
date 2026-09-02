@@ -47,9 +47,12 @@ export type RootStackParamList = {
   UserTypeSelection: undefined;
   Login: undefined;
   Signup: undefined;
-  Success: undefined;
+  Success: { name?: string } | undefined;
   Failure: undefined;
-  Picture: undefined;
+  // `fromSignup` distinguishes the first-run signup entry (Continue/Skip should
+  // proceed to UserTypeSelection) from reuse as a "change my photo" screen from
+  // an existing logged-in profile (Continue/Skip should just go back).
+  Picture: { fromSignup?: boolean } | undefined;
   ArtistSignup: undefined;
   ArtistPicture: undefined;
   VenueSignup: undefined;
@@ -105,6 +108,7 @@ export default function App() {
             <OnboardingProvider>
               <NavigationContainer>
                 <Stack.Navigator
+                  id={undefined}
                   initialRouteName="InitialOnboarding"
                   screenOptions={{ headerShown: false }}
                 >

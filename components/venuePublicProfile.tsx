@@ -20,6 +20,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, CommonActions } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
 import { LinearGradient } from "expo-linear-gradient";
@@ -79,7 +81,7 @@ interface VenueData {
   venue_bio?: string;
   venue_location?: string;
   venue_capacity?: number;
-  venue_address?: string;
+  venue_address?: string | { address?: string; city?: string; latitude?: number; longitude?: number } | null;
   venue_phone?: string;
   venue_email?: string;
   created_at: string;
@@ -95,7 +97,7 @@ interface VenuePublicProfileProps {
 
 const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
   const { venue_id } = route.params;
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const router = useRouter();
 
   // Venue data states
@@ -143,7 +145,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
   // Handle edit profile images
   const handleEditImages = () => {
     setShowImageModal(false);
-    navigation.navigate('VenuePicture' as never);
+    navigation.navigate('VenuePicture');
   };
 
   // Tabs state
@@ -524,7 +526,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
                   <TouchableOpacity 
                     key={show.show_id} 
                     style={styles.showItem}
-                    onPress={() => navigation.navigate('ShowBill' as never, { show_id: show.show_id } as never)}
+                    onPress={() => navigation.navigate('ShowBill', { show_id: show.show_id })}
                   >
                     <View style={styles.showInfo}>
                       <Text style={styles.showTitle}>Show at {venueData?.venue_name}</Text>
@@ -559,7 +561,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
                   <TouchableOpacity 
                     key={show.show_id} 
                     style={styles.showItem}
-                    onPress={() => navigation.navigate('ShowBill' as never, { show_id: show.show_id } as never)}
+                    onPress={() => navigation.navigate('ShowBill', { show_id: show.show_id })}
                   >
                     <View style={styles.showInfo}>
                       <Text style={styles.showTitle}>Show at {venueData?.venue_name}</Text>
@@ -616,9 +618,12 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
               )}
               {venueData?.venue_address && (
                 <Text style={styles.infoText}>
-                  Address: {typeof venueData.venue_address === 'object' 
-                    ? venueData.venue_address.address || JSON.stringify(venueData.venue_address)
-                    : venueData.venue_address}
+                  Address: {(() => {
+                    const address = venueData.venue_address;
+                    return typeof address === 'object'
+                      ? address.address || JSON.stringify(address)
+                      : address;
+                  })()}
                 </Text>
               )}
               {venueData?.venue_capacity && (
@@ -668,10 +673,10 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
           showBackButton={true}
           onBackPress={() => navigation.goBack()}
           onNotificationPress={() => {
-            navigation.navigate('NotificationsPage' as never);
+            navigation.navigate('NotificationsPage');
           }}
           onMessagePress={() => {
-            navigation.navigate('MessagesPage' as never);
+            navigation.navigate('MessagesPage');
           }}
         />
         <View style={styles.loadingContainer}>
@@ -694,10 +699,10 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
           showBackButton={true}
           onBackPress={() => navigation.goBack()}
           onNotificationPress={() => {
-            navigation.navigate('NotificationsPage' as never);
+            navigation.navigate('NotificationsPage');
           }}
           onMessagePress={() => {
-            navigation.navigate('MessagesPage' as never);
+            navigation.navigate('MessagesPage');
           }}
         />
         <View style={styles.errorContainer}>
@@ -726,10 +731,10 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
           showBackButton={true}
           onBackPress={() => navigation.goBack()}
           onNotificationPress={() => {
-            navigation.navigate('NotificationsPage' as never);
+            navigation.navigate('NotificationsPage');
           }}
           onMessagePress={() => {
-            navigation.navigate('MessagesPage' as never);
+            navigation.navigate('MessagesPage');
           }}
         />
       </View>
@@ -778,26 +783,11 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
             )}
           </ScrollView>
           
-          {/* Follow button at top right */}
-          <TouchableOpacity style={styles.followButton} onPress={handleFollowPress}>
-            <LinearGradient
-              colors={isFollowing ? ["#4CAF50", "#45a049"] : ["#ff00ff", "#2a2882"]}
-              style={styles.followButtonGradient}
-            >
-              <Image 
-                source={require('../assets/follow.png')} 
-                style={[styles.followIcon, isFollowing && styles.followingIcon]}
-              />
-              <Text style={styles.followCount}>
-                {followerInfo ? followerInfo.followerCount : 0}
-              </Text>
-            </LinearGradient>
-          </TouchableOpacity>
         </View>
 
-        {/* Name and Rating Overlay - matching bandPublicProfile.tsx exactly */}
-        <Animated.View 
-          style={[styles.nameRatingOverlay, { opacity: nameOpacity }]} 
+        {/* Name Overlay - matching bandPublicProfile.tsx exactly */}
+        <Animated.View
+          style={[styles.nameRatingOverlay, { opacity: nameOpacity }]}
           pointerEvents="box-none"
         >
           {/* Name on bottom left */}
@@ -813,35 +803,41 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
           </View>
         </Animated.View>
 
-        {/* Instagram-style Action Buttons */}
-        <Animated.View style={[styles.modernActionContainer, { opacity: nameOpacity }]}>
-          {/* Tip button on top - only show if not owner */}
+        {/* Unified profile action bar - Tip / Rating / Follow */}
+        <Animated.View style={[styles.profileActionBar, { opacity: nameOpacity }]}>
           {!isOwner && (
-            <TouchableOpacity 
-              style={styles.instagramActionButton} 
+            <TouchableOpacity
+              style={styles.profileActionButton}
               onPress={() => handlePaymentAction('tip')}
               activeOpacity={0.7}
             >
-              <View style={styles.instagramButtonInner}>
-                <Text style={styles.instagramPlusIcon}>+</Text>
-                <Text style={styles.instagramButtonLabel}>Tip</Text>
-              </View>
+              <Ionicons name="cash-outline" size={20} color="#fff" />
+              <Text style={styles.profileActionLabel}>Tip</Text>
             </TouchableOpacity>
           )}
-          
-          {/* Rating button below */}
-          <TouchableOpacity 
-            style={styles.instagramActionButton} 
+
+          <TouchableOpacity
+            style={styles.profileActionButton}
             onPress={handleRatingPress}
             activeOpacity={0.7}
           >
-            <View style={styles.instagramButtonInner}>
-              <Ionicons name="star-outline" size={20} color="#fff" style={styles.instagramStarIcon} />
-              <Text style={styles.instagramButtonLabel}>Rating</Text>
-              <Text style={styles.instagramRatingInfo}>
-                {ratingInfo ? ratingInfo.currentRating.toFixed(1) : '0.0'} • {ratingInfo?.totalRaters || 0}
-              </Text>
-            </View>
+            <Ionicons name="star-outline" size={20} color="#fff" />
+            <Text style={styles.profileActionLabel}>Rating</Text>
+            <Text style={styles.profileActionCount}>
+              {ratingInfo ? ratingInfo.currentRating.toFixed(1) : '0.0'} • {ratingInfo?.totalRaters || 0}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.profileActionButton, isFollowing && styles.profileActionButtonActive]}
+            onPress={handleFollowPress}
+            activeOpacity={0.7}
+          >
+            <Ionicons name={isFollowing ? "checkmark-circle" : "person-add-outline"} size={20} color="#fff" />
+            <Text style={styles.profileActionLabel}>{isFollowing ? "Following" : "Follow"}</Text>
+            <Text style={styles.profileActionCount}>
+              {followerInfo ? followerInfo.followerCount : 0}
+            </Text>
           </TouchableOpacity>
         </Animated.View>
 
@@ -1305,58 +1301,49 @@ const styles = StyleSheet.create({
     fontFamily: 'Audiowide-Regular',
     color: '#fff',
   },
-  // Instagram-style action buttons - positioned above panel, avoiding follow button
-  modernActionContainer: {
+  // Unified profile action bar - shared treatment across Tip / Rating / Promote / Follow
+  profileActionBar: {
     position: 'absolute',
-    bottom: COLLAPSED_HEIGHT - 50,
+    left: 20,
     right: 20,
-    alignItems: 'center',
+    bottom: FOOTER_HEIGHT + 60, // Anchored using the same constant the panel's resting position derives from
+    flexDirection: 'row',
+    gap: 10,
     zIndex: 1000,
     elevation: 10,
   },
-  instagramActionButton: {
-    backgroundColor: 'transparent',
-    borderWidth: 2,
-    borderColor: '#fff',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    minWidth: 60,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  instagramButtonInner: {
+  profileActionButton: {
+    flex: 1,
+    minHeight: 56,
     alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.8)',
+    borderRadius: 12,
+    paddingVertical: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 8,
   },
-  instagramStarIcon: {
-    fontSize: 24,
-    color: '#fff',
-    fontWeight: '400',
-    marginBottom: 2,
+  profileActionButtonActive: {
+    backgroundColor: 'rgba(76, 175, 80, 0.25)',
+    borderColor: '#4CAF50',
   },
-  instagramPlusIcon: {
-    fontSize: 24,
-    color: '#fff',
-    fontWeight: '300',
-    marginBottom: 2,
-  },
-  instagramButtonLabel: {
+  profileActionLabel: {
     fontSize: 11,
     color: '#fff',
     fontWeight: '500',
     fontFamily: 'Amiko-Regular',
     marginTop: 2,
   },
-  instagramRatingInfo: {
+  profileActionCount: {
     fontSize: 10,
     color: '#fff',
-    fontWeight: '400',
     fontFamily: 'Amiko-Regular',
-    marginTop: 2,
+    marginTop: 1,
     opacity: 0.9,
   },
   nameRatingOverlay: {
@@ -1365,45 +1352,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: IMAGE_SECTION_HEIGHT,
-    justifyContent: 'flex-end',
     paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
-  },
-  followButton: {
-    position: 'absolute',
-    top: 40,
-    right: 45,
-    borderRadius: 25,
-    overflow: 'hidden',
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-  },
-  followButtonGradient: {
-    paddingVertical: 10,
-    paddingHorizontal: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  followIcon: {
-    width: 24,
-    height: 24,
-    tintColor: '#fff',
-    marginBottom: 4,
-  },
-  followingIcon: {
-    tintColor: '#fff',
-  },
-  followCount: {
-    fontSize: 14,
-    fontFamily: 'Amiko-Regular',
-    color: '#fff',
-    fontWeight: '600',
   },
   // Shows styles
   showsContainer: {
@@ -1546,11 +1499,13 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   panelHandle: {
-    width: 50,
+    position: 'absolute',
+    top: 12,
+    width: 40,
     height: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
     borderRadius: 2,
-    marginBottom: 4,
+    alignSelf: 'center',
   },
   collapseArrowButton: {
     paddingVertical: 8,

@@ -19,6 +19,8 @@ import {
 // import { PanGestureHandler, State } from 'react-native-gesture-handler';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation, CommonActions } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
 import { LinearGradient } from "expo-linear-gradient";
@@ -118,7 +120,7 @@ interface ShowBillProps {
 
 const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
   const { show_id } = route.params;
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const router = useRouter();
 
   // Show data states
@@ -698,9 +700,9 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
                     onPress={() => {
                       // Navigate to performer profile
                       if (performer.type === 'artist') {
-                        navigation.navigate('ArtistPublicProfile' as never, { artist_id: performer.id } as never);
+                        navigation.navigate('ArtistPublicProfile', { artist_id: performer.id });
                       } else {
-                        navigation.navigate('BandPublicProfile' as never, { band_id: performer.id } as never);
+                        navigation.navigate('BandPublicProfile', { band_id: performer.id });
                       }
                     }}
                   >
@@ -749,7 +751,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
               style={styles.venueItem}
               onPress={() => {
                 if (showData?.show_venue) {
-                  navigation.navigate('VenuePublicProfile' as never, { venue_id: showData.show_venue } as never);
+                  navigation.navigate('VenuePublicProfile', { venue_id: showData.show_venue });
                 }
               }}
             >
@@ -1013,7 +1015,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
             console.log('Notification pressed');
           }}
           onMessagePress={() => {
-            navigation.navigate('MessagesPage' as never);
+            navigation.navigate('MessagesPage');
           }}
         />
         <View style={styles.loadingContainer}>
@@ -1039,7 +1041,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
             console.log('Notification pressed');
           }}
           onMessagePress={() => {
-            navigation.navigate('MessagesPage' as never);
+            navigation.navigate('MessagesPage');
           }}
         />
         <View style={styles.errorContainer}>
@@ -1130,13 +1132,13 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
           onPress={() => {
             // Navigate to artist/band profile
             if (backline.backlineArtistType === 'artist') {
-              navigation.navigate('ArtistPublicProfile' as never, { 
-                artist_id: backline.backlineArtist 
-              } as never);
+              navigation.navigate('ArtistPublicProfile', {
+                artist_id: backline.backlineArtist
+              });
             } else {
-              navigation.navigate('BandPublicProfile' as never, { 
-                band_id: backline.backlineArtist 
-              } as never);
+              navigation.navigate('BandPublicProfile', {
+                band_id: backline.backlineArtist
+              });
             }
           }}
         >
@@ -1207,7 +1209,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
             console.log('Notification pressed');
           }}
           onMessagePress={() => {
-            navigation.navigate('MessagesPage' as never);
+            navigation.navigate('MessagesPage');
           }}
         />
       </View>
@@ -1577,7 +1579,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: IMAGE_SECTION_HEIGHT,
-    justifyContent: 'flex-end',
     paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',

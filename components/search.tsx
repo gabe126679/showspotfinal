@@ -16,6 +16,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../App";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { supabase } from "../lib/supabase";
@@ -40,7 +42,7 @@ interface SearchResult {
 const RESULT_LIMIT = 10;
 
 const Search = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   // Search states
   const [searchQuery, setSearchQuery] = useState("");
@@ -202,13 +204,13 @@ const Search = () => {
   const handleResultPress = useCallback((result: SearchResult) => {
     switch (result.type) {
       case 'artist':
-        navigation.navigate('ArtistPublicProfile' as never, { artist_id: result.id } as never);
+        navigation.navigate('ArtistPublicProfile', { artist_id: result.id });
         break;
       case 'band':
-        navigation.navigate('BandPublicProfile' as never, { band_id: result.id } as never);
+        navigation.navigate('BandPublicProfile', { band_id: result.id });
         break;
       case 'venue':
-        navigation.navigate('VenuePublicProfile' as never, { venue_id: result.id } as never);
+        navigation.navigate('VenuePublicProfile', { venue_id: result.id });
         break;
     }
   }, [navigation]);

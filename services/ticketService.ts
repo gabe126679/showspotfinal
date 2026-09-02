@@ -86,6 +86,8 @@ class TicketService {
       console.log('Adding purchaser to show:', { showId, purchaserId });
 
       // First get the current show data
+      // `venues:show_venue(...)` is a many-to-one embed (each show has exactly one venue);
+      // Supabase's client infers it as an array without generated DB types, so we normalize it below.
       const { data: show, error: fetchError } = await supabase
         .from('shows')
         .select('show_ticket_purchasers, venues:show_venue(venue_max_cap)')
@@ -97,6 +99,9 @@ class TicketService {
         return { success: false, error: fetchError.message };
       }
 
+      const showVenue = (Array.isArray(show.venues) ? show.venues[0] : show.venues) as
+        { venue_max_cap: number | string | null } | null;
+
       // Add purchaser to array (avoid duplicates)
       const currentPurchasers = show.show_ticket_purchasers || [];
       if (!currentPurchasers.includes(purchaserId)) {
@@ -104,7 +109,7 @@ class TicketService {
       }
 
       // Check if show should be marked as sold out
-      const venueCapacity = show.venues?.venue_max_cap || 0;
+      const venueCapacity = Number(showVenue?.venue_max_cap) || 0;
       const shouldMarkSoldOut = currentPurchasers.length >= venueCapacity;
       
       // Update show with new purchaser and potentially sold out status
@@ -180,6 +185,8 @@ class TicketService {
     try {
       console.log('Fetching ticket info for show:', showId);
 
+      // `venues:show_venue(...)` is a many-to-one embed (each show has exactly one venue);
+      // Supabase's client infers it as an array without generated DB types, so we normalize it below.
       const { data: show, error } = await supabase
         .from('shows')
         .select(`
@@ -197,8 +204,11 @@ class TicketService {
         return { success: false, error: error.message };
       }
 
+      const showVenue = (Array.isArray(show.venues) ? show.venues[0] : show.venues) as
+        { venue_max_cap: number | string | null } | null;
+
       const ticketsSold = show.show_ticket_purchasers?.length || 0;
-      const capacity = show.venues?.venue_max_cap || 0;
+      const capacity = Number(showVenue?.venue_max_cap) || 0;
       const isSoldOut = show.show_status === 'sold out';
 
       console.log('Show ticket info:', { ticketsSold, capacity, isSoldOut });

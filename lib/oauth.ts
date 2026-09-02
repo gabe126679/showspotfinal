@@ -25,6 +25,35 @@ interface OAuthResult {
 }
 
 /**
+ * Ensure a spotters row exists for this auth user, creating one from OAuth
+ * metadata if this is their first sign-in (OAuth never creates this row on
+ * its own, unlike the email/password signup flow).
+ */
+async function ensureSpotterRow(userId: string, email: string | undefined, fullName: string | null): Promise<void> {
+  try {
+    const { error } = await supabase
+      .from('spotters')
+      .select('id')
+      .eq('id', userId)
+      .single();
+
+    if (error && error.code === 'PGRST116') {
+      await supabase.from('spotters').upsert(
+        {
+          id: userId,
+          full_name: fullName || email?.split('@')[0] || 'Unnamed Spotter',
+          email: email || '',
+        },
+        { onConflict: 'id' }
+      );
+      console.log('Created spotters row for OAuth user:', userId);
+    }
+  } catch (e) {
+    console.error('Error ensuring spotter row for OAuth user:', e);
+  }
+}
+
+/**
  * Set the user's profile picture from OAuth provider if they don't have one
  */
 async function setOAuthProfilePicture(userId: string, avatarUrl: string | null): Promise<void> {
@@ -83,7 +112,6 @@ export const googleConfig = {
  */
 export function useGoogleAuth() {
   const [request, response, promptAsync] = Google.useAuthRequest({
-    expoClientId: googleConfig.webClientId,
     webClientId: googleConfig.webClientId,
     iosClientId: googleConfig.iosClientId,
     androidClientId: googleConfig.androidClientId,
@@ -114,7 +142,11 @@ export async function signInWithGoogleToken(idToken: string): Promise<OAuthResul
       const avatarUrl = data.user.user_metadata?.avatar_url ||
                        data.user.user_metadata?.picture ||
                        null;
+      const fullName = data.user.user_metadata?.full_name ||
+                      data.user.user_metadata?.name ||
+                      null;
 
+      await ensureSpotterRow(data.user.id, data.user.email, fullName);
       await setOAuthProfilePicture(data.user.id, avatarUrl);
       const needsProfile = await checkNeedsProfile(data.user.id);
 
@@ -199,6 +231,10 @@ export async function signInWithOAuth(provider: OAuthProvider): Promise<OAuthRes
           const avatarUrl = sessionData.user.user_metadata?.avatar_url ||
                            sessionData.user.user_metadata?.picture ||
                            null;
+          const fullName = sessionData.user.user_metadata?.full_name ||
+                          sessionData.user.user_metadata?.name ||
+                          null;
+          await ensureSpotterRow(sessionData.user.id, sessionData.user.email, fullName);
           await setOAuthProfilePicture(sessionData.user.id, avatarUrl);
           const needsProfile = await checkNeedsProfile(sessionData.user.id);
           return { success: true, needsProfile };

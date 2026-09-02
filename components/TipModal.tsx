@@ -18,6 +18,7 @@ import { tipsService, EntityType, TipPayload } from '../services/tipsService';
 import { supabase } from '../lib/supabase';
 import { useUser } from '../context/userContext';
 import AuthPromptModal from './AuthPromptModal';
+import { PAYMENTS_LIVE } from '../config/stripe';
 
 interface TipModalProps {
   visible: boolean;
@@ -426,7 +427,7 @@ const TipModal: React.FC<TipModalProps> = ({
                 style={styles.modalHeader}
               >
                 <Text style={styles.modalTitle}>Tip {recipientName}</Text>
-                <TouchableOpacity 
+                <TouchableOpacity
                   style={styles.closeButton}
                   onPress={onClose}
                   disabled={processing}
@@ -435,35 +436,46 @@ const TipModal: React.FC<TipModalProps> = ({
                 </TouchableOpacity>
               </LinearGradient>
 
-              {/* Progress Indicator */}
-              <View style={styles.progressContainer}>
-                <View style={styles.progressBar}>
-                  <View 
-                    style={[
-                      styles.progressFill,
-                      { 
-                        width: currentStep === 'amount' ? '33%' : 
-                               currentStep === 'message' ? '66%' : '100%' 
-                      }
-                    ]}
-                  />
+              {!PAYMENTS_LIVE ? (
+                <View style={styles.modalBodyContent}>
+                  <Text style={styles.stepTitle}>Tipping isn't available yet</Text>
+                  <Text style={styles.stepSubtitle}>
+                    We're still setting up secure payments. Check back soon to support {recipientName}!
+                  </Text>
                 </View>
-                <Text style={styles.progressText}>
-                  Step {currentStep === 'amount' ? '1' : currentStep === 'message' ? '2' : '3'} of 3
-                </Text>
-              </View>
+              ) : (
+                <>
+                  {/* Progress Indicator */}
+                  <View style={styles.progressContainer}>
+                    <View style={styles.progressBar}>
+                      <View
+                        style={[
+                          styles.progressFill,
+                          {
+                            width: currentStep === 'amount' ? '33%' :
+                                   currentStep === 'message' ? '66%' : '100%'
+                          }
+                        ]}
+                      />
+                    </View>
+                    <Text style={styles.progressText}>
+                      Step {currentStep === 'amount' ? '1' : currentStep === 'message' ? '2' : '3'} of 3
+                    </Text>
+                  </View>
 
-              <ScrollView 
-                style={styles.modalBody}
-                contentContainerStyle={styles.modalBodyContent}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                bounces={false}
-              >
-                {currentStep === 'amount' && renderAmountStep()}
-                {currentStep === 'message' && renderMessageStep()}
-                {currentStep === 'confirm' && renderConfirmStep()}
-              </ScrollView>
+                  <ScrollView
+                    style={styles.modalBody}
+                    contentContainerStyle={styles.modalBodyContent}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                    bounces={false}
+                  >
+                    {currentStep === 'amount' && renderAmountStep()}
+                    {currentStep === 'message' && renderMessageStep()}
+                    {currentStep === 'confirm' && renderConfirmStep()}
+                  </ScrollView>
+                </>
+              )}
             </View>
           </View>
         </KeyboardAvoidingView>

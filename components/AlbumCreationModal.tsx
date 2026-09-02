@@ -15,21 +15,9 @@ import {
 import { supabase } from '../lib/supabase';
 import { albumService, AlbumSongData } from '../services/albumService';
 import AlbumImageUploadModal from './AlbumImageUploadModal';
+import { Song } from './player';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-interface Song {
-  song_id: string;
-  song_title: string;
-  song_image: string;
-  song_file: string;
-  artist_id: string;
-  spotter_id: string;
-  song_price: string;
-  created_at: string;
-  song_type?: 'artist' | 'band';
-  band_id?: string;
-}
 
 interface AlbumCreationModalProps {
   visible: boolean;

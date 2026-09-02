@@ -83,7 +83,7 @@ const SignUp = ({ navigation }: Props) => {
 
             if (result.success) {
               if (result.needsProfile) {
-                navigation.navigate('Picture');
+                navigation.navigate('Picture', { fromSignup: true });
               } else {
                 navigation.navigate('BottomTabs');
               }
@@ -122,7 +122,9 @@ const SignUp = ({ navigation }: Props) => {
     try {
       setLoading(true);
 
-      const { error: signUpError } = await supabase.auth.signUp({
+      // --- Critical step: account creation. Any failure here is a genuine
+      // signup failure and must keep the user in the auth flow. ---
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
         options: { data: { full_name: fullName } },
@@ -134,46 +136,57 @@ const SignUp = ({ navigation }: Props) => {
         return navigation.navigate('Failure');
       }
 
-      let user = null;
-      for (let i = 0; i < 5; i++) {
-        const { data: sessionData } = await supabase.auth.getSession();
-        if (sessionData?.session?.user) {
-          user = sessionData.session.user;
-          break;
+      // The signUp response usually includes a session directly. Fall back to a
+      // short poll only if it doesn't (e.g. slow propagation), since downstream
+      // screens rely on an active session.
+      let user = signUpData.session?.user ?? signUpData.user ?? null;
+      if (!user) {
+        for (let i = 0; i < 5; i++) {
+          const { data: sessionData } = await supabase.auth.getSession();
+          if (sessionData?.session?.user) {
+            user = sessionData.session.user;
+            break;
+          }
+          await new Promise(res => setTimeout(res, 1000));
         }
-        await new Promise(res => setTimeout(res, 1000));
       }
 
       if (!user) {
-        ToastManager.error('Could not retrieve session');
-        return navigation.navigate('Failure');
+        // The account was created in Supabase Auth even though we couldn't
+        // confirm a session client-side. Don't dead-end the user - send them
+        // to log in with the credentials they just created.
+        console.error('Signup succeeded but no session could be confirmed');
+        ToastManager.error("Account created. Please log in to continue.");
+        return navigation.navigate('Login');
       }
 
-      // Use upsert to handle case where spotter record may already exist
-      // (e.g., from a previous partial signup or database trigger)
-      const { error: insertError } = await supabase.from('spotters').upsert(
-        {
-          id: user.id,
-          full_name: fullName,
-          email,
-        },
-        { onConflict: 'id' }
-      );
+      // --- From here on, the account exists. Everything below is optional
+      // onboarding: failures are logged and swallowed, never sent to Failure. ---
+      try {
+        // Use upsert to handle case where spotter record may already exist
+        // (e.g., from a previous partial signup or database trigger)
+        const { error: insertError } = await supabase.from('spotters').upsert(
+          {
+            id: user.id,
+            full_name: fullName,
+            email,
+          },
+          { onConflict: 'id' }
+        );
 
-      if (insertError) {
-        console.error('Insert Error:', insertError);
-        // If it's still a duplicate error, the record exists - just continue
-        if (insertError.code !== '23505') {
-          ToastManager.error(insertError.message);
-          return navigation.navigate('Failure');
+        if (insertError && insertError.code !== '23505') {
+          // 23505 = duplicate row, meaning the record already exists - fine.
+          console.error('Could not create spotter profile row (non-blocking):', insertError);
         }
+      } catch (profileErr) {
+        console.error('Unexpected error creating spotter profile row (non-blocking):', profileErr);
       }
 
-      navigation.navigate('Picture');
+      navigation.navigate('Picture', { fromSignup: true });
 
     } catch (err) {
-      console.error('Unexpected Error:', err);
-      ToastManager.error('Something went wrong');
+      console.error('Unexpected Error during signup:', err);
+      ToastManager.error('Something went wrong. Please try again.');
       navigation.navigate('Failure');
     } finally {
       setLoading(false);

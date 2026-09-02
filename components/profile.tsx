@@ -19,6 +19,8 @@ import { PanGestureHandler, State } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
 import { LinearGradient } from "expo-linear-gradient";
@@ -124,7 +126,7 @@ interface ProfileProps {
 }
 
 const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange }) => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const router = useRouter();
   const { playSong } = useMusicPlayer();
   const { isGuest, user } = useUser();
@@ -168,11 +170,11 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
     setShowImageModal(false);
     // Navigate based on active profile type
     if (activeProfile === 'spotter') {
-      navigation.navigate('Picture' as never);
+      navigation.navigate('Picture');
     } else if (activeProfile === 'artist') {
-      navigation.navigate('ArtistPicture' as never);
+      navigation.navigate('ArtistPicture');
     } else if (activeProfile === 'venue') {
-      navigation.navigate('VenuePicture' as never);
+      navigation.navigate('VenuePicture');
     }
   };
 
@@ -342,13 +344,28 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
         setSpotterEmail(userEmail);
 
         // Fetch spotter data
-        const { data: spotterData, error: spotterError } = await supabase
+        let { data: spotterData, error: spotterError } = await supabase
           .from("spotters")
           .select("full_name, spotter_profile_picture, is_artist, is_venue")
           .eq("id", userId)
           .single();
 
-        if (spotterError) throw spotterError;
+        if (spotterError && spotterError.code === 'PGRST116') {
+          // No spotter row yet (e.g. OAuth sign-in that hasn't created one) - create it now
+          const { data: createdSpotter, error: createError } = await supabase
+            .from("spotters")
+            .upsert(
+              { id: userId, full_name: userEmail.split('@')[0] || 'Unnamed Spotter', email: userEmail },
+              { onConflict: 'id' }
+            )
+            .select("full_name, spotter_profile_picture, is_artist, is_venue")
+            .single();
+
+          if (createError) throw createError;
+          spotterData = createdSpotter;
+        } else if (spotterError) {
+          throw spotterError;
+        }
 
         setSpotterName(spotterData.full_name || "Unnamed Spotter");
         setSpotterProfileImage(spotterData.spotter_profile_picture || null);
@@ -363,7 +380,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
             .eq("spotter_id", userId)
             .single();
 
-          if (artistError) throw artistError;
+          if (artistError && artistError.code !== 'PGRST116') throw artistError;
           if (artistInfo) {
             setArtistID(artistInfo.artist_id);
             setArtistData(artistInfo);
@@ -408,7 +425,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
             .eq("spotter_id", userId)
             .single();
 
-          if (venueError) throw venueError;
+          if (venueError && venueError.code !== 'PGRST116') throw venueError;
           if (venueInfo) {
             setVenueID(venueInfo.venue_id);
             setVenueData(venueInfo);
@@ -987,12 +1004,12 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
 
   const handleProfileSwitch = (profileType: ProfileType) => {
     if (profileType === 'artist' && !isArtist) {
-      navigation.navigate("ArtistSignup" as never);
+      navigation.navigate("ArtistSignup");
       return;
     }
     
     if (profileType === 'venue' && !isVenue) {
-      navigation.navigate("VenueSignup" as never);
+      navigation.navigate("VenueSignup");
       return;
     }
     
@@ -1079,7 +1096,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
   };
 
   const handleVenuePress = () => {
-    navigation.navigate("VenueSignup" as never);
+    navigation.navigate("VenueSignup");
   };
 
   // Sign out handler
@@ -1174,7 +1191,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
             </Text>
             <TouchableOpacity
               style={guestStyles.signUpButton}
-              onPress={() => navigation.navigate('Signup' as never)}
+              onPress={() => navigation.navigate('Signup')}
             >
               <LinearGradient
                 colors={['#ff00ff', '#8b00ff', '#2a2882']}
@@ -1187,7 +1204,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
             </TouchableOpacity>
             <TouchableOpacity
               style={guestStyles.loginButton}
-              onPress={() => navigation.navigate('Login' as never)}
+              onPress={() => navigation.navigate('Login')}
             >
               <Text style={guestStyles.loginText}>
                 Already have an account? <Text style={guestStyles.loginLink}>Log In</Text>
@@ -1363,11 +1380,11 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
           <TouchableOpacity 
             onPress={() => {
               if (activeProfile === 'spotter') {
-                navigation.navigate('Picture' as never);
+                navigation.navigate('Picture');
               } else if (activeProfile === 'artist') {
-                navigation.navigate('ArtistPicture' as never);
+                navigation.navigate('ArtistPicture');
               } else if (activeProfile === 'venue') {
-                navigation.navigate('VenuePicture' as never);
+                navigation.navigate('VenuePicture');
               }
             }}
             style={styles.imagePlaceholderTouchable}
@@ -1582,7 +1599,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                         <TouchableOpacity 
                           key={show.show_id}
                           style={styles.showItem}
-                          onPress={() => navigation.navigate('ShowBill' as never, { show_id: show.show_id } as never)}
+                          onPress={() => navigation.navigate('ShowBill', { show_id: show.show_id })}
                         >
                           <View style={styles.showInfo}>
                             <Text style={styles.showTitle}>
@@ -1624,7 +1641,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                               song_status: 'active',
                               song_approved: true,
                               song_type: purchase.song_type,
-                              band_id: purchase.song_band,
+                              band_id: purchase.song_type === 'band' ? purchase.song_artist : undefined,
                               // Add pre-fetched names for the player to use
                               artist_name: purchase.artist_name,
                               band_name: purchase.band_name,
@@ -1695,7 +1712,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                         <TouchableOpacity 
                           key={show.show_id}
                           style={styles.showItem}
-                          onPress={() => navigation.navigate('ShowBill' as never, { show_id: show.show_id } as never)}
+                          onPress={() => navigation.navigate('ShowBill', { show_id: show.show_id })}
                         >
                           <Image
                             source={{ 
@@ -1777,7 +1794,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                         <TouchableOpacity 
                           key={show.show_id}
                           style={styles.showItem}
-                          onPress={() => navigation.navigate('ShowBill' as never, { show_id: show.show_id } as never)}
+                          onPress={() => navigation.navigate('ShowBill', { show_id: show.show_id })}
                         >
                           <Image
                             source={{ 
@@ -2341,7 +2358,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                     colors={["#32CD32", "#50C878"]}
                     style={styles.actionButtonGradient}
                   >
-                    <TouchableOpacity onPress={() => navigation.navigate('ArtistPublicProfile' as never, { artist_id: artistData?.artist_id })}>
+                    <TouchableOpacity onPress={() => navigation.navigate('ArtistPublicProfile', { artist_id: artistData?.artist_id })}>
                       <Text style={styles.actionButtonText}>
                         View Public Profile
                       </Text>
@@ -2386,7 +2403,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                     colors={["#87CEEB", "#4682B4"]}
                     style={styles.actionButtonGradient}
                   >
-                    <TouchableOpacity onPress={() => navigation.navigate('VenuePublicProfile' as never, { venue_id: venueData?.venue_id })}>
+                    <TouchableOpacity onPress={() => navigation.navigate('VenuePublicProfile', { venue_id: venueData?.venue_id })}>
                       <Text style={styles.actionButtonText}>
                         View Public Profile
                       </Text>
@@ -2829,7 +2846,7 @@ const styles = StyleSheet.create({
   // Sliding panel
   scrollablePanel: {
     position: "absolute",
-    top: COLLAPSED_HEIGHT,
+    top: COLLAPSED_HEIGHT - 50,
     left: 0,
     right: 0,
     bottom: FOOTER_HEIGHT - 170,

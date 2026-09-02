@@ -21,10 +21,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation, CommonActions } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
 import { LinearGradient } from "expo-linear-gradient";
-import { useMusicPlayer } from "./player";
+import { useMusicPlayer, Song } from "./player";
 import ShowSpotHeader from "./ShowSpotHeader";
 import TicketPurchaseModal from "./TicketPurchaseModal";
 import SongPurchaseModal from "./SongPurchaseModal";
@@ -61,21 +63,6 @@ const COLLAPSED_HEIGHT = 180;
 const COLLAPSED_TRANSLATE_Y = SCREEN_HEIGHT - COLLAPSED_HEIGHT - FOOTER_HEIGHT;
 // Optimized height for iPhone 16 - focus on images as primary visual  
 const IMAGE_SECTION_HEIGHT = 610; // Matching bandPublicProfile exactly
-
-interface Song {
-  song_id: string;
-  song_title: string;
-  song_image: string;
-  song_file: string;
-  artist_id: string;
-  spotter_id: string;
-  song_price: string;
-  created_at: string;
-  song_status: string;
-  song_approved: boolean;
-  song_type: string;
-  band_id?: string;
-}
 
 interface TabData {
   id: string;
@@ -117,7 +104,7 @@ interface ArtistPublicProfileProps {
 
 const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
   const { artist_id } = route.params;
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const router = useRouter();
   const { playSong } = useMusicPlayer();
 
@@ -611,7 +598,9 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
       console.log('🎭 Fetching shows for artist:', artistId);
       
       // Get shows for this artist (both pending and active)
-      const { data: shows, error: showsError } = await supabase
+      // `venues:show_venue(...)` is a many-to-one embed (each show has exactly one venue);
+      // Supabase's client infers it as an array without generated DB types, so we normalize it below.
+      const { data: rawShows, error: showsError } = await supabase
         .from('shows')
         .select(`
           show_id,
@@ -631,6 +620,12 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
           )
         `)
         .in('show_status', ['pending', 'active', 'sold out']);
+
+      const shows = rawShows?.map(show => ({
+        ...show,
+        venues: (Array.isArray(show.venues) ? show.venues[0] : show.venues) as
+          { venue_name: string; venue_profile_image: string | null } | null,
+      }));
 
       if (!showsError && shows) {
         // Filter shows where this artist is a performer (either as solo artist or band member)
@@ -1064,7 +1059,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                   <TouchableOpacity 
                     key={show.show_id} 
                     style={styles.showItem}
-                    onPress={() => navigation.navigate('ShowBill' as never, { show_id: show.show_id } as never)}
+                    onPress={() => navigation.navigate('ShowBill', { show_id: show.show_id })}
                   >
                     <Image
                       source={{ 
@@ -1126,7 +1121,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                   <TouchableOpacity 
                     key={show.show_id} 
                     style={styles.showItem}
-                    onPress={() => navigation.navigate('ShowBill' as never, { show_id: show.show_id } as never)}
+                    onPress={() => navigation.navigate('ShowBill', { show_id: show.show_id })}
                   >
                     <Image
                       source={{ 
@@ -1178,7 +1173,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                   <TouchableOpacity 
                     key={show.show_id} 
                     style={styles.showItem}
-                    onPress={() => navigation.navigate('ShowBill' as never, { show_id: show.show_id } as never)}
+                    onPress={() => navigation.navigate('ShowBill', { show_id: show.show_id })}
                   >
                     <View style={styles.showInfo}>
                       <Text style={styles.showTitle}>{show.venues?.venue_name || 'Unknown Venue'}</Text>
@@ -1210,7 +1205,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                   <TouchableOpacity 
                     key={band.band_id} 
                     style={styles.bandItem}
-                    onPress={() => navigation.navigate('BandPublicProfile' as never, { band_id: band.band_id } as never)}
+                    onPress={() => navigation.navigate('BandPublicProfile', { band_id: band.band_id })}
                   >
                     <Image 
                       source={{ uri: band.band_profile_picture || 'https://via.placeholder.com/60' }}
@@ -1271,9 +1266,9 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                     key={show.show_id}
                     style={styles.showItem}
                     onPress={() => {
-                      navigation.navigate('ShowBill' as never, {
+                      navigation.navigate('ShowBill', {
                         show_id: show.show_id
-                      } as never);
+                      });
                     }}
                   >
                     <View style={styles.showImageContainer}>
@@ -1313,8 +1308,6 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                     <View style={styles.showActionsContainer}>
                       <ShowVoteButton
                         showId={show.show_id}
-                        backlineArtist={artist_id}
-                        backlineArtistType="artist"
                         onVoteUpdate={() => {
                           // Optionally refresh data after vote
                           console.log('Vote updated for backline');
@@ -1360,10 +1353,10 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
           showBackButton={true}
           onBackPress={() => navigation.goBack()}
           onNotificationPress={() => {
-            navigation.navigate('NotificationsPage' as never);
+            navigation.navigate('NotificationsPage');
           }}
           onMessagePress={() => {
-            navigation.navigate('MessagesPage' as never);
+            navigation.navigate('MessagesPage');
           }}
         />
         <View style={styles.loadingContainer}>
@@ -1386,10 +1379,10 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
           showBackButton={true}
           onBackPress={() => navigation.goBack()}
           onNotificationPress={() => {
-            navigation.navigate('NotificationsPage' as never);
+            navigation.navigate('NotificationsPage');
           }}
           onMessagePress={() => {
-            navigation.navigate('MessagesPage' as never);
+            navigation.navigate('MessagesPage');
           }}
         />
         <View style={styles.errorContainer}>
@@ -1415,10 +1408,10 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
           showBackButton={true}
           onBackPress={() => navigation.goBack()}
           onNotificationPress={() => {
-            navigation.navigate('NotificationsPage' as never);
+            navigation.navigate('NotificationsPage');
           }}
           onMessagePress={() => {
-            navigation.navigate('MessagesPage' as never);
+            navigation.navigate('MessagesPage');
           }}
         />
       </View>
@@ -1458,26 +1451,11 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
             )}
           </ScrollView>
           
-          {/* Follow button at top right */}
-          <TouchableOpacity style={styles.followButton} onPress={handleFollowPress}>
-            <LinearGradient
-              colors={isFollowing ? ["#4CAF50", "#45a049"] : ["#ff00ff", "#2a2882"]}
-              style={styles.followButtonGradient}
-            >
-              <Image 
-                source={require('../assets/follow.png')} 
-                style={[styles.followIcon, isFollowing && styles.followingIcon]}
-              />
-              <Text style={styles.followCount}>
-                {followerInfo ? followerInfo.followerCount : 0}
-              </Text>
-            </LinearGradient>
-          </TouchableOpacity>
         </View>
 
-        {/* Name and Rating Overlay - matching bandPublicProfile.tsx exactly */}
-        <Animated.View 
-          style={[styles.nameRatingOverlay, { opacity: nameOpacity }]} 
+        {/* Name Overlay - matching bandPublicProfile.tsx exactly */}
+        <Animated.View
+          style={[styles.nameRatingOverlay, { opacity: nameOpacity }]}
           pointerEvents="none"
         >
           {/* Name on bottom left */}
@@ -1491,38 +1469,44 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
               </Text>
             </LinearGradient>
           </View>
-          
+
         </Animated.View>
 
-        {/* Instagram-style Action Buttons */}
-        <Animated.View style={[styles.modernActionContainer, { opacity: nameOpacity }]}>
-          {/* Tip button on top - only show if not owner */}
+        {/* Unified profile action bar - Tip / Rating / Follow */}
+        <Animated.View style={[styles.profileActionBar, { opacity: nameOpacity }]}>
           {!isOwner && (
-            <TouchableOpacity 
-              style={styles.instagramActionButton} 
+            <TouchableOpacity
+              style={styles.profileActionButton}
               onPress={() => handlePaymentAction('tip')}
               activeOpacity={0.7}
             >
-              <View style={styles.instagramButtonInner}>
-                <Text style={styles.instagramPlusIcon}>+</Text>
-                <Text style={styles.instagramButtonLabel}>Tip</Text>
-              </View>
+              <Ionicons name="cash-outline" size={20} color="#fff" />
+              <Text style={styles.profileActionLabel}>Tip</Text>
             </TouchableOpacity>
           )}
-          
-          {/* Rating button below */}
-          <TouchableOpacity 
-            style={styles.instagramActionButton} 
+
+          <TouchableOpacity
+            style={styles.profileActionButton}
             onPress={handleRatingPress}
             activeOpacity={0.7}
           >
-            <View style={styles.instagramButtonInner}>
-              <Ionicons name="star-outline" size={20} color="#fff" style={styles.instagramStarIcon} />
-              <Text style={styles.instagramButtonLabel}>Rating</Text>
-              <Text style={styles.instagramRatingInfo}>
-                {ratingInfo ? ratingInfo.currentRating.toFixed(1) : '0.0'} • {ratingInfo?.totalRaters || 0}
-              </Text>
-            </View>
+            <Ionicons name="star-outline" size={20} color="#fff" />
+            <Text style={styles.profileActionLabel}>Rating</Text>
+            <Text style={styles.profileActionCount}>
+              {ratingInfo ? ratingInfo.currentRating.toFixed(1) : '0.0'} • {ratingInfo?.totalRaters || 0}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.profileActionButton, isFollowing && styles.profileActionButtonActive]}
+            onPress={handleFollowPress}
+            activeOpacity={0.7}
+          >
+            <Ionicons name={isFollowing ? "checkmark-circle" : "person-add-outline"} size={20} color="#fff" />
+            <Text style={styles.profileActionLabel}>{isFollowing ? "Following" : "Follow"}</Text>
+            <Text style={styles.profileActionCount}>
+              {followerInfo ? followerInfo.followerCount : 0}
+            </Text>
           </TouchableOpacity>
         </Animated.View>
 
@@ -2048,60 +2032,49 @@ const styles = StyleSheet.create({
     fontFamily: 'Audiowide-Regular',
     color: '#fff',
   },
-  // Modern Instagram-style action buttons with glassmorphism
-  modernActionContainer: {
+  // Unified profile action bar - shared treatment across Tip / Rating / Promote / Follow
+  profileActionBar: {
     position: 'absolute',
-    bottom: 140,
+    left: 20,
     right: 20,
-    alignItems: 'center',
+    bottom: 190,
+    flexDirection: 'row',
+    gap: 10,
     zIndex: 1000,
     elevation: 10,
   },
-  instagramActionButton: {
+  profileActionButton: {
+    flex: 1,
+    minHeight: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.8)',
     borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    minWidth: 65,
-    marginBottom: 14,
+    paddingVertical: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.3,
     shadowRadius: 6,
     elevation: 8,
-    // Glassmorphism effect
-    backdropFilter: 'blur(10px)',
   },
-  instagramButtonInner: {
-    alignItems: 'center',
+  profileActionButtonActive: {
+    backgroundColor: 'rgba(76, 175, 80, 0.25)',
+    borderColor: '#4CAF50',
   },
-  instagramStarIcon: {
-    fontSize: 24,
-    color: '#fff',
-    fontWeight: '400',
-    marginBottom: 2,
-  },
-  instagramPlusIcon: {
-    fontSize: 24,
-    color: '#fff',
-    fontWeight: '300',
-    marginBottom: 2,
-  },
-  instagramButtonLabel: {
+  profileActionLabel: {
     fontSize: 11,
     color: '#fff',
     fontWeight: '500',
     fontFamily: 'Amiko-Regular',
     marginTop: 2,
   },
-  instagramRatingInfo: {
+  profileActionCount: {
     fontSize: 10,
     color: '#fff',
-    fontWeight: '400',
     fontFamily: 'Amiko-Regular',
-    marginTop: 2,
+    marginTop: 1,
     opacity: 0.9,
   },
   nameRatingOverlay: {
@@ -2110,7 +2083,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: IMAGE_SECTION_HEIGHT,
-    justifyContent: 'flex-end',
     paddingBottom: 20,
     paddingHorizontal: 20,
     flexDirection: 'row',
@@ -2196,8 +2168,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 20,
     backgroundColor: "#fff",
-    // Add subtle hover effect for better UX
-    activeOpacity: 0.7,
   },
   dropdownTabExpanded: {
     backgroundColor: "#f8f8f8",
@@ -2224,39 +2194,6 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
     borderBottomWidth: 1,
     borderColor: "#f0f0f0",
-  },
-  followButton: {
-    position: 'absolute',
-    top: 40,
-    right: 45,
-    borderRadius: 25,
-    overflow: 'hidden',
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-  },
-  followButtonGradient: {
-    paddingVertical: 10,
-    paddingHorizontal: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  followIcon: {
-    width: 24,
-    height: 24,
-    tintColor: '#fff',
-    marginBottom: 4,
-  },
-  followingIcon: {
-    tintColor: '#fff',
-  },
-  followCount: {
-    fontSize: 14,
-    fontFamily: 'Amiko-Regular',
-    color: '#fff',
-    fontWeight: '600',
   },
   // Shows styles
   showsContainer: {

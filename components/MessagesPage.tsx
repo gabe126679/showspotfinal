@@ -324,17 +324,23 @@ const MessagesPage: React.FC = () => {
       let spotterName = entity.entityName;
       let spotterImage = entity.entityImage;
 
+      // `spotters!inner(...)` is a many-to-one embed with a guaranteed match (each artist/venue
+      // has exactly one spotter); Supabase's client infers it as an array without generated DB
+      // types, so we normalize it below.
       if (entity.entityType === 'artist') {
         const { data: artist } = await supabase
           .from('artists')
           .select('spotter_id, spotters!inner(full_name, spotter_profile_picture)')
           .eq('artist_id', entity.entityId)
           .single();
-        
-        if (artist && artist.spotters) {
+
+        const artistSpotter = artist && (Array.isArray(artist.spotters) ? artist.spotters[0] : artist.spotters) as
+          { full_name: string; spotter_profile_picture: string | null } | undefined;
+
+        if (artist && artistSpotter) {
           spotterId = artist.spotter_id;
-          spotterName = artist.spotters.full_name;
-          spotterImage = artist.spotters.spotter_profile_picture;
+          spotterName = artistSpotter.full_name;
+          spotterImage = artistSpotter.spotter_profile_picture;
         }
       } else if (entity.entityType === 'venue') {
         const { data: venue } = await supabase
@@ -342,11 +348,14 @@ const MessagesPage: React.FC = () => {
           .select('spotter_id, spotters!inner(full_name, spotter_profile_picture)')
           .eq('venue_id', entity.entityId)
           .single();
-        
-        if (venue && venue.spotters) {
+
+        const venueSpotter = venue && (Array.isArray(venue.spotters) ? venue.spotters[0] : venue.spotters) as
+          { full_name: string; spotter_profile_picture: string | null } | undefined;
+
+        if (venue && venueSpotter) {
           spotterId = venue.spotter_id;
-          spotterName = venue.spotters.full_name;
-          spotterImage = venue.spotters.spotter_profile_picture;
+          spotterName = venueSpotter.full_name;
+          spotterImage = venueSpotter.spotter_profile_picture;
         }
       }
 
@@ -467,7 +476,6 @@ const MessagesPage: React.FC = () => {
         <ShowSpotHeader
           showBackButton={true}
           onBackPress={() => navigation.goBack()}
-          title="Messages"
         />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#fff" />
@@ -489,11 +497,6 @@ const MessagesPage: React.FC = () => {
           <ShowSpotHeader
             showBackButton={true}
             onBackPress={() => navigation.goBack()}
-            title="Messages"
-            rightButton={{
-              icon: '+',
-              onPress: () => setShowSearchModal(true)
-            }}
           />
           
           
@@ -543,7 +546,6 @@ const MessagesPage: React.FC = () => {
           <ShowSpotHeader
             showBackButton={true}
             onBackPress={() => setViewMode('conversations')}
-            title={selectedConversation?.entityName || 'Chat'}
           />
           
           <KeyboardAvoidingView

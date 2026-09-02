@@ -287,7 +287,10 @@ class BacklinesService {
   ): Promise<ServiceResponse<any[]>> {
     try {
       // Query shows where the artist/band is backlining
-      const { data: showsData, error: showsError } = await supabase
+      // `venues!inner(...)` is a many-to-one embed with a guaranteed match (each show has exactly
+      // one venue); Supabase's client infers it as an array without generated DB types, so we
+      // normalize it below.
+      const { data: rawShowsData, error: showsError } = await supabase
         .from('shows')
         .select(`
           show_id,
@@ -307,6 +310,12 @@ class BacklinesService {
       if (showsError) {
         throw new Error(`Failed to get backlining shows: ${showsError.message}`);
       }
+
+      const showsData = rawShowsData?.map(show => ({
+        ...show,
+        venues: (Array.isArray(show.venues) ? show.venues[0] : show.venues) as
+          { venue_name: string; venue_profile_image: string | null },
+      }));
 
       // Filter shows where the artist/band is backlining
       const backliningShows = (showsData || []).filter(show => {

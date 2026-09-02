@@ -15,6 +15,8 @@ import {
   Modal,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../App';
 
 // Route params type for pre-selected artist/band promotion
 type CreateRouteParams = {
@@ -54,7 +56,7 @@ interface SelectedMember {
 interface Venue {
   venue_id: string;
   venue_name: string;
-  venue_address?: string;
+  venue_address?: string | { address?: string; city?: string; latitude?: number; longitude?: number } | null;
 }
 
 interface Band {
@@ -81,7 +83,7 @@ interface CombinedArtistBand {
 }
 
 const Create = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<CreateRouteParams, 'Create'>>();
 
   // Get pre-selected artist/band from navigation params (for "Promote this artist" feature)
@@ -672,7 +674,7 @@ const Create = () => {
               onPress: () => {
                 resetShowWizard();
                 setCurrentFlow('selection');
-                navigation.navigate('ShowBill' as never, { show_id: data.show_id } as never);
+                navigation.navigate('ShowBill', { show_id: data.show_id });
               }
             },
             {
@@ -768,7 +770,7 @@ const Create = () => {
               onPress: () => {
                 resetBandWizard();
                 setCurrentFlow('selection');
-                navigation.navigate('BandPicture' as never, { band_id: data.band_id } as never);
+                navigation.navigate('BandPicture', { band_id: data.band_id });
               }
             },
             {
@@ -776,7 +778,7 @@ const Create = () => {
               onPress: () => {
                 resetBandWizard();
                 setCurrentFlow('selection');
-                navigation.navigate('BandPublicProfile' as never, { band_id: data.band_id } as never);
+                navigation.navigate('BandPublicProfile', { band_id: data.band_id });
               }
             },
             {
@@ -1848,46 +1850,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 16,
   },
-  searchingIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 10,
-  },
-  searchingText: {
-    marginLeft: 8,
-    color: '#6c757d',
-    fontSize: 14,
-  },
-  noResultsContainer: {
-    padding: 20,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    borderRadius: 8,
-    backgroundColor: '#f9f9f9',
-    marginTop: 5,
-  },
-  noResultsText: {
-    color: '#666',
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  noResultsSubtext: {
-    color: '#999',
-    fontSize: 12,
-    textAlign: 'center',
-    marginTop: 5,
-    fontStyle: 'italic',
-  },
-  searchResultsContainer: {
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    borderRadius: 8,
-    backgroundColor: '#fff',
-    marginTop: 5,
-    maxHeight: 200,
-  },
   searchResultItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1895,10 +1857,6 @@ const styles = StyleSheet.create({
     padding: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#f0f0f0',
-  },
-  searchResultName: {
-    fontSize: 16,
-    color: '#333',
   },
   addText: {
     fontSize: 20,
@@ -1948,35 +1906,14 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
   // Wizard styles
-  wizardContainer: {
-    flex: 1,
-  },
   progressHeader: {
     backgroundColor: '#fff',
     padding: 20,
     borderBottomWidth: 1,
     borderBottomColor: '#e9ecef',
   },
-  wizardTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#2a2882',
-    textAlign: 'center',
-    marginBottom: 15,
-  },
   progressContainer: {
     marginBottom: 15,
-  },
-  progressBar: {
-    height: 6,
-    backgroundColor: '#e9ecef',
-    borderRadius: 3,
-    marginBottom: 8,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#2a2882',
-    borderRadius: 3,
   },
   progressText: {
     fontSize: 12,
@@ -2111,9 +2048,6 @@ const styles = StyleSheet.create({
   lineupInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
-  },
-  memberDetails: {
     flex: 1,
   },
   memberType: {
@@ -2286,17 +2220,6 @@ const styles = StyleSheet.create({
     padding: 20,
     flexDirection: 'row',
     justifyContent: 'space-between',
-  },
-  backButton: {
-    backgroundColor: '#6c757d',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 25,
-  },
-  backButtonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
   },
   nextButton: {
     backgroundColor: '#2a2882',

@@ -275,6 +275,3 @@ class OnboardingService {
 
 // Export singleton instance
 export const onboardingService = new OnboardingService();
-
-// Export types
-export type { OnboardingState };

@@ -13,17 +13,20 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../App';
 import { supabase } from '../lib/supabase';
 import { notificationService } from '../services/notificationService';
 import { albumService } from '../services/albumService';
 import { backlinesService } from '../services/backlinesService';
-import { useMusicPlayer } from './player';
+import { useMusicPlayer, Song } from './player';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface Notification {
   notification_id: string;
   notification_type: string;
+  notification_recipient: string;
   notification_sender: string | null;
   notification_title: string;
   notification_message: string;
@@ -40,7 +43,7 @@ interface NotificationsPageProps {
 }
 
 const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -743,7 +746,7 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
       }
 
       // Create a song object for the player
-      const song = {
+      const song: Song = {
         song_id: songData.song_id,
         song_title: songData.song_title,
         song_file: songData.song_file,
@@ -978,9 +981,9 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
       
       // Small delay to ensure the page closes before navigation
       setTimeout(() => {
-        navigation.navigate('VenueAcceptanceWizard' as never, {
+        navigation.navigate('VenueAcceptanceWizard', {
           show_id: notification.notification_data.show_id
-        } as never);
+        });
       }, 100);
 
       // Mark notification as read
@@ -1407,9 +1410,9 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
                         notification.notification_data?.show_id) {
                       onClose(); // Close notifications page
                       setTimeout(() => {
-                        navigation.navigate('ShowBill' as never, {
+                        navigation.navigate('ShowBill', {
                           show_id: notification.notification_data.show_id
-                        } as never);
+                        });
                       }, 100);
                     }
                   }}

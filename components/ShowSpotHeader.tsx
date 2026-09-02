@@ -50,6 +50,60 @@ const ShowSpotHeader: React.FC<ShowSpotHeaderProps> = ({
   const [currentEntity, setCurrentEntity] = React.useState<{ id: string; type: 'spotter' | 'artist' | 'venue' } | null>(null);
   const gradientColors: [string, string] = ['#ff00ff', '#2a2882'];
 
+  const getCurrentUser = async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+
+      if (session?.user) {
+        setCurrentUser(session.user);
+      }
+    } catch (error) {
+      console.error('Error getting current user in ShowSpotHeader:', error);
+    }
+  };
+
+  const fetchCurrentEntity = async () => {
+    if (!currentUser) return;
+
+    try {
+      const result = await messagingService.getCurrentEntity(currentUser.id);
+      if (result.success && result.data) {
+        setCurrentEntity(result.data);
+      }
+    } catch (error) {
+      console.error('Error fetching current entity:', error);
+    }
+  };
+
+  const fetchUnreadCount = React.useCallback(async () => {
+    if (!currentUser) return;
+
+    try {
+      const result = await notificationService.getUnreadCount(currentUser.id);
+      if (result.success) {
+        setUnreadCount(result.count || 0);
+      }
+    } catch (error) {
+      console.error('Error fetching unread count:', error);
+    }
+  }, [currentUser]);
+
+  const fetchUnreadMessageCount = React.useCallback(async () => {
+    if (!currentEntity) return;
+
+    try {
+      const result = await messagingService.getUnreadMessageCount(
+        currentEntity.id,
+        currentEntity.type
+      );
+      if (result.success && result.data !== undefined) {
+        setUnreadMessageCount(result.data);
+      }
+    } catch (error) {
+      console.error('Error fetching unread message count:', error);
+    }
+  }, [currentEntity]);
+
   React.useEffect(() => {
     getCurrentUser();
   }, []);
@@ -70,7 +124,7 @@ const ShowSpotHeader: React.FC<ShowSpotHeaderProps> = ({
   // Manually refresh unread counts every 30 seconds
   React.useEffect(() => {
     if (!currentUser || !currentEntity) return;
-    
+
     const interval = setInterval(() => {
       fetchUnreadCount();
       fetchUnreadMessageCount();
@@ -78,60 +132,6 @@ const ShowSpotHeader: React.FC<ShowSpotHeaderProps> = ({
 
     return () => clearInterval(interval);
   }, [currentUser, currentEntity, fetchUnreadCount, fetchUnreadMessageCount]);
-
-  const getCurrentUser = async () => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      
-      if (session?.user) {
-        setCurrentUser(session.user);
-      }
-    } catch (error) {
-      console.error('Error getting current user in ShowSpotHeader:', error);
-    }
-  };
-
-  const fetchCurrentEntity = async () => {
-    if (!currentUser) return;
-    
-    try {
-      const result = await messagingService.getCurrentEntity(currentUser.id);
-      if (result.success && result.data) {
-        setCurrentEntity(result.data);
-      }
-    } catch (error) {
-      console.error('Error fetching current entity:', error);
-    }
-  };
-
-  const fetchUnreadCount = React.useCallback(async () => {
-    if (!currentUser) return;
-    
-    try {
-      const result = await notificationService.getUnreadCount(currentUser.id);
-      if (result.success) {
-        setUnreadCount(result.count || 0);
-      }
-    } catch (error) {
-      console.error('Error fetching unread count:', error);
-    }
-  }, [currentUser]);
-
-  const fetchUnreadMessageCount = React.useCallback(async () => {
-    if (!currentEntity) return;
-    
-    try {
-      const result = await messagingService.getUnreadMessageCount(
-        currentEntity.id,
-        currentEntity.type
-      );
-      if (result.success && result.data !== undefined) {
-        setUnreadMessageCount(result.data);
-      }
-    } catch (error) {
-      console.error('Error fetching unread message count:', error);
-    }
-  }, [currentEntity]);
 
   // Expose refresh function for manual updates
   React.useEffect(() => {

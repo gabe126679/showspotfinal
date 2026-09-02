@@ -17,6 +17,7 @@ import { supabase } from '../lib/supabase';
 import { songPurchaseService } from '../services/songPurchaseService';
 import { useUser } from '../context/userContext';
 import AuthPromptModal from './AuthPromptModal';
+import { PAYMENTS_LIVE } from '../config/stripe';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -258,23 +259,31 @@ const SongPurchaseModal: React.FC<SongPurchaseModalProps> = ({
               </View>
             ) : (
               <View style={styles.buttonContainer}>
-                <TouchableOpacity
-                  style={[
-                    styles.purchaseButton,
-                    loading && styles.disabledButton,
-                    { backgroundColor: isFree ? '#28a745' : '#ff00ff' }
-                  ]}
-                  onPress={isFree ? handleFreeSongAdd : handlePaidSongPurchase}
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
+                {!isFree && !PAYMENTS_LIVE ? (
+                  <View style={[styles.purchaseButton, styles.disabledButton]}>
                     <Text style={styles.purchaseButtonText}>
-                      {isFree ? 'Add to Library' : `Purchase for $${songData.song_price}`}
+                      Purchases Coming Soon
                     </Text>
-                  )}
-                </TouchableOpacity>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    style={[
+                      styles.purchaseButton,
+                      loading && styles.disabledButton,
+                      { backgroundColor: isFree ? '#28a745' : '#ff00ff' }
+                    ]}
+                    onPress={isFree ? handleFreeSongAdd : handlePaidSongPurchase}
+                    disabled={loading}
+                  >
+                    {loading ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <Text style={styles.purchaseButtonText}>
+                        {isFree ? 'Add to Library' : `Purchase for $${songData.song_price}`}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                )}
 
                 <TouchableOpacity
                   style={styles.cancelButton}

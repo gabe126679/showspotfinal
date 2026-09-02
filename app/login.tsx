@@ -82,7 +82,7 @@ const LogIn = ({ navigation }: Props) => {
 
             if (result.success) {
               if (result.needsProfile) {
-                navigation.navigate('Picture');
+                navigation.navigate('Picture', { fromSignup: true });
               } else {
                 navigation.navigate('BottomTabs');
               }

@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { v4 as uuidv4 } from 'uuid';
@@ -37,9 +37,9 @@ export default function VenuePicture({ navigation }) {
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: 'images' as any, // TypeScript expects 'Images' but runtime needs 'images'
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsEditing: true,
-        aspect: [393, 682], // iPhone 16 profile display aspect ratio (393x682px)
+        aspect: [1, 1], // Square aspect ratio
         quality: 0.8, // Reduced quality for smaller file sizes
       });
 

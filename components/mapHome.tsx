@@ -3,6 +3,8 @@ import { StyleSheet, View, Dimensions, Text, TouchableOpacity, StatusBar, Scroll
 import MapView, { Marker, Callout } from "react-native-maps";
 import * as Location from "expo-location";
 import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../App";
 import { supabase } from "../lib/supabase";
 import ShowSpotHeader from './ShowSpotHeader';
 import { notificationService } from '../services/notificationService';
@@ -41,7 +43,7 @@ const VenueIcon = () => (
 );
 
 const MapHome = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const mapRef = useRef(null);
   const [region, setRegion] = useState(null);
   const [venues, setVenues] = useState([]);
@@ -134,7 +136,9 @@ const MapHome = () => {
   const fetchShows = async () => {
     try {
       // Fetch shows from the shows table with venue details
-      const { data: allShows, error } = await supabase
+      // `venues!show_venue(...)` is a many-to-one embed (each show has exactly one venue);
+      // Supabase's client infers it as an array without generated DB types, so we normalize it below.
+      const { data: rawShows, error } = await supabase
         .from('shows')
         .select(`
           show_id,
@@ -153,10 +157,16 @@ const MapHome = () => {
         return;
       }
 
+      const allShows = rawShows?.map(show => ({
+        ...show,
+        venues: (Array.isArray(show.venues) ? show.venues[0] : show.venues) as
+          { venue_name: string; venue_profile_image: string | null } | null,
+      }));
+
       // Process shows to gather member images
       const processedShows = await Promise.all((allShows || []).map(async (show) => {
         const memberImages = [];
-        
+
         // Add venue image first
         if (show.venues?.venue_profile_image) {
           memberImages.push(show.venues.venue_profile_image);
@@ -527,7 +537,7 @@ const MapHome = () => {
 
   // Handle message press - navigate to messages page
   const handleMessagePress = () => {
-    navigation.navigate('MessagesPage' as never);
+    navigation.navigate('MessagesPage');
   };
 
 
@@ -770,7 +780,7 @@ const MapHome = () => {
               title="No Artists Yet"
               subtitle="Artists and bands will appear here once they join ShowSpot"
               actionLabel="Become an Artist"
-              onAction={() => navigation.navigate('ArtistSignup' as never)}
+              onAction={() => navigation.navigate('ArtistSignup')}
               compact
             />
           ) : (

@@ -19,21 +19,9 @@ import { supabase } from '../lib/supabase';
 import { playlistService, PlaylistSongData } from '../services/playlistService';
 import { songPurchaseService, SongPurchase } from '../services/songPurchaseService';
 import { ToastManager } from './Toast';
+import type { Song } from './player';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-
-interface Song {
-  song_id: string;
-  song_title: string;
-  song_image: string;
-  song_file: string;
-  artist_id: string;
-  spotter_id: string;
-  song_price: string;
-  created_at: string;
-  song_type?: 'artist' | 'band';
-  band_id?: string;
-}
 
 interface PlaylistOption {
   playlist_id: string;

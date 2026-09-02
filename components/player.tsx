@@ -15,6 +15,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../App";
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   createAudioPlayer,
@@ -29,7 +31,7 @@ import { ToastManager } from './Toast';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-interface Song {
+export interface Song {
   song_id: string;
   song_title: string;
   song_image: string;
@@ -37,12 +39,17 @@ interface Song {
   artist_id: string;
   spotter_id: string;
   song_price: string;
-  created_at: string;
+  // Optional: not read by the player itself; present on songs fetched from persisted
+  // records, absent on synthetic/preview song objects built purely for playback.
+  created_at?: string;
   song_type?: 'artist' | 'band';
   band_id?: string;
   // Optional pre-fetched names to avoid database lookups
   artist_name?: string;
   band_name?: string;
+  // Optional moderation fields present when fetched from artist/band profile queries
+  song_status?: string;
+  song_approved?: boolean;
 }
 
 
@@ -495,7 +502,7 @@ export const useMusicPlayer = () => {
 
 
 const Player = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const {
     currentSong,
     isPlaying,
@@ -701,7 +708,7 @@ const Player = () => {
 
         if (band) {
           console.log('Found band, navigating to:', band.band_id);
-          navigation.navigate('BandPublicProfile' as never, { band_id: band.band_id } as never);
+          navigation.navigate('BandPublicProfile', { band_id: band.band_id });
         } else {
           ToastManager.error('Could not find the band profile');
         }
@@ -727,7 +734,7 @@ const Player = () => {
 
         if (artist) {
           console.log('Found artist, navigating to:', artist.artist_id);
-          navigation.navigate('ArtistPublicProfile' as never, { artist_id: artist.artist_id } as never);
+          navigation.navigate('ArtistPublicProfile', { artist_id: artist.artist_id });
         } else {
           ToastManager.error('Could not find the artist profile');
         }

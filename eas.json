@@ -21,6 +21,7 @@
       }
     },
     "production": {
+            "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_ENVIRONMENT": "production",
         "EXPO_PUBLIC_SUPABASE_URL": "https://myqrzbdxvfqhcrsiintm.supabase.co",
@@ -38,7 +39,6 @@
   
   "submit": {
     "production": {
-      "autoIncrement": true,
       "ios": {
         "ascAppId": "6749833970"
       }

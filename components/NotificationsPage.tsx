@@ -334,210 +334,39 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
     }
   };
 
-  const handleBandInvitationAccept = async (notification: Notification) => {
+  // Accept/decline is one server call: it updates the band, clears the request and tells the band creator.
+  const respondToBandInvite = async (notification: Notification, accept: boolean) => {
+    const bandId = notification.notification_data?.band_id;
+    if (!bandId) {
+      Alert.alert('Error', 'Invalid band invitation');
+      return;
+    }
+    setLoading(true);
     try {
-      if (!notification.notification_data?.band_id) {
-        Alert.alert('Error', 'Invalid band invitation');
-        return;
-      }
-
-      setLoading(true);
-      
-      // Get the band data
-      const { data: bandData, error: bandError } = await supabase
-        .from('bands')
-        .select('*')
-        .eq('band_id', notification.notification_data.band_id)
-        .single();
-
-      if (bandError || !bandData) {
-        Alert.alert('Error', 'Could not find band information');
-        return;
-      }
-
-      // Update band_consensus to accept (notification_recipient is artist_id)
-      console.log('🎵 Updating band consensus...');
-      console.log('🎵 Notification recipient (artist_id):', notification.notification_recipient);
-      console.log('🎵 Current band_consensus:', bandData.band_consensus);
-      
-      const updatedConsensus = bandData.band_consensus.map((member: any) => {
-        console.log('🎵 Checking member:', member.member, 'against recipient:', notification.notification_recipient);
-        if (member.member === notification.notification_recipient) {
-          console.log('🎵 ✅ Found matching member, setting accepted to true');
-          return { ...member, accepted: true };
-        }
-        return member;
-      });
-      
-      console.log('🎵 Updated consensus:', updatedConsensus);
-
-      // First, let's verify the band exists and check current user permissions
-      console.log('🎵 Checking if band exists...');
-      const { data: bandCheck, error: bandCheckError } = await supabase
-        .from('bands')
-        .select('band_id, band_creator, band_members, band_consensus')
-        .eq('band_id', notification.notification_data.band_id);
-      
-      console.log('🎵 Band check result:', bandCheck);
-      console.log('🎵 Band check error:', bandCheckError);
-      
-      // Get current session for this scope
-      const { data: { session: currentSession } } = await supabase.auth.getSession();
-      console.log('🎵 Current user session:', currentSession?.user?.id);
-      
-      if (!bandCheck || bandCheck.length === 0) {
-        console.error('🎵 Band not found or not accessible due to RLS');
-        Alert.alert('Error', 'Band not found or you do not have permission to update it');
-        return;
-      }
-
-      // Update the band
-      console.log('🎵 Attempting to update band with ID:', notification.notification_data.band_id);
-      console.log('🎵 Updating with consensus:', updatedConsensus);
-      
-      const { data: updateData, error: updateError } = await supabase
-        .from('bands')
-        .update({ band_consensus: updatedConsensus })
-        .eq('band_id', notification.notification_data.band_id)
-        .select();
-
-      console.log('🎵 Update response data:', updateData);
-      console.log('🎵 Update error:', updateError);
-
-      if (updateError) {
-        console.error('🎵 Database update failed:', updateError);
-        Alert.alert('Error', 'Could not update band status');
-        return;
-      }
-      
-      if (!updateData || updateData.length === 0) {
-        console.error('🎵 No rows were updated - band_id might not exist');
-        Alert.alert('Error', 'Band not found');
-        return;
-      }
-      
-      console.log('🎵 ✅ Band consensus updated successfully');
-
-      // Mark notification as not requiring action
-      await supabase
-        .from('notifications')
-        .update({ action_required: false, is_read: true })
-        .eq('notification_id', notification.notification_id);
-
-      // Send acceptance notifications to other band members
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        // Get accepting artist's info (notification_recipient is artist_id)
-        const { data: artistData } = await supabase
-          .from('artists')
-          .select('artist_name')
-          .eq('artist_id', notification.notification_recipient)
-          .single();
-
-        const acceptingArtistName = artistData?.artist_name || 'A member';
-
-        // Send notifications to all band members (band_members contains artist_ids)
-        for (const memberArtistId of bandData.band_members) {
-          if (memberArtistId !== notification.notification_recipient) {
-            await notificationService.createBandAcceptanceNotification(
-              notification.notification_recipient,
-              acceptingArtistName,
-              memberArtistId,
-              bandData.band_id,
-              bandData.band_name
-            );
-          }
-        }
-
-        // Check if all members have accepted
-        const allAccepted = updatedConsensus.every((member: any) => member.accepted);
-        if (allAccepted) {
-          // Update band status to active
-          await supabase
-            .from('bands')
-            .update({ band_status: 'active' })
-            .eq('band_id', bandData.band_id);
-
-          // Send band activation notifications
-          for (const member of bandData.band_members) {
-            await notificationService.createNotification({
-              notification_type: 'general',
-              notification_recipient: member,
-              notification_sender: bandData.band_creator,
-              notification_title: 'Band Now Active!',
-              notification_message: `${bandData.band_name} is now active! You can now upload songs, accept show invitations, and backline for existing shows.`,
-              notification_data: { band_id: bandData.band_id, band_name: bandData.band_name },
-              is_read: false,
-              action_required: false,
-            });
-          }
-        }
-      }
-
-      Alert.alert('Success', 'You have joined the band!');
-      fetchNotifications(); // Refresh the list
-    } catch (error) {
-      console.error('Error accepting band invitation:', error);
-      Alert.alert('Error', 'Could not accept invitation');
+      const { error } = await supabase.rpc('respond_band_invite', { p_band_id: bandId, p_accept: accept });
+      if (error) throw error;
+      Alert.alert(
+        accept ? "You're in!" : 'Declined',
+        accept
+          ? `You're now a member of ${notification.notification_data?.band_name ?? 'the band'}.`
+          : 'You were removed from this band.'
+      );
+      fetchNotifications();
+    } catch (error: any) {
+      console.error('Error responding to band invitation:', error);
+      Alert.alert('Error', error?.message || 'Could not update the invitation');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleBandInvitationReject = async (notification: Notification) => {
-    try {
-      if (!notification.notification_data?.band_id) {
-        Alert.alert('Error', 'Invalid band invitation');
-        return;
-      }
+  const handleBandInvitationAccept = (notification: Notification) => respondToBandInvite(notification, true);
 
-      Alert.alert(
-        'Reject Invitation',
-        'Are you sure you want to reject this band invitation?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Reject',
-            style: 'destructive',
-            onPress: async () => {
-              setLoading(true);
-              
-              // Mark notification as not requiring action
-              await supabase
-                .from('notifications')
-                .update({ action_required: false, is_read: true })
-                .eq('notification_id', notification.notification_id);
-
-              // Get rejecting artist's info (notification_recipient is artist_id)
-              const { data: artistData } = await supabase
-                .from('artists')
-                .select('artist_name')
-                .eq('artist_id', notification.notification_recipient)
-                .single();
-
-              const rejectingArtistName = artistData?.artist_name || 'A member';
-
-              // Send rejection notification to band creator (notification_sender is artist_id)
-              await notificationService.createBandRejectionNotification(
-                notification.notification_recipient,
-                rejectingArtistName,
-                notification.notification_sender!,
-                notification.notification_data.band_id,
-                notification.notification_data.band_name
-              );
-
-              Alert.alert('Success', 'You have declined the band invitation');
-              fetchNotifications();
-              setLoading(false);
-            },
-          },
-        ]
-      );
-    } catch (error) {
-      console.error('Error rejecting band invitation:', error);
-      Alert.alert('Error', 'Could not reject invitation');
-      setLoading(false);
-    }
+  const handleBandInvitationReject = (notification: Notification) => {
+    Alert.alert('Decline?', "You won't be listed as a member of this band.", [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Decline', style: 'destructive', onPress: () => respondToBandInvite(notification, false) },
+    ]);
   };
 
   const handleSongRequestAccept = async (notification: Notification) => {

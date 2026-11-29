@@ -1594,7 +1594,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                               styles.ticketPrice,
                               { color: '#28a745' }
                             ]}>
-                              ${ticket.ticket_price} • {ticket.ticket_status === 'scanned' || ticket.ticket_status === 'used' ? 'Used' : 'Valid'}
+                              {Number(ticket.ticket_price) > 0 ? `$${Number(ticket.ticket_price).toFixed(2)}` : 'Free'} • {ticket.ticket_status === 'scanned' || ticket.ticket_status === 'used' ? 'Used' : 'Valid'}
                             </Text>
                             <Text style={styles.ticketInstructions}>
                               Tap to view QR code

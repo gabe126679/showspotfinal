@@ -121,6 +121,8 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
   // Band data states
   const [bandData, setBandData] = useState<BandData | null>(null);
   const [bandMembers, setBandMembers] = useState<BandMember[]>([]);
+  // Members added by name who haven't joined ShowSpot (or confirmed) yet
+  const [invitedMembers, setInvitedMembers] = useState<{ invite_id: string; invite_name: string; invite_role: string | null }[]>([]);
   const [songs, setSongs] = useState<Song[]>([]);
   const [albums, setAlbums] = useState<Album[]>([]);
   const [backliningShows, setBackliningShows] = useState<any[]>([]);
@@ -438,6 +440,13 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
           setBandMembers(membersWithStatus);
         }
       }
+
+      const { data: invites } = await supabase
+        .from('band_invites')
+        .select('invite_id, invite_name, invite_role')
+        .eq('band_id', band_id)
+        .in('status', ['pending', 'linked']);
+      setInvitedMembers(invites || []);
 
       // Get band-specific songs
       // Band members can see pending songs, non-members only see approved songs
@@ -956,6 +965,17 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
                   </Text>
                 </View>
               </TouchableOpacity>
+            ))}
+            {invitedMembers.map((m) => (
+              <View key={m.invite_id} style={styles.memberItem}>
+                <View style={[styles.memberImage, { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }]}>
+                  <Ionicons name="person-outline" size={22} color="#999" />
+                </View>
+                <View style={styles.memberInfo}>
+                  <Text style={styles.memberName}>{m.invite_name}{m.invite_role ? ` · ${m.invite_role}` : ''}</Text>
+                  <Text style={styles.memberStatus}>Not on ShowSpot yet</Text>
+                </View>
+              </View>
             ))}
           </View>
         );

@@ -96,6 +96,11 @@ const Create = () => {
   // Band formation states
   const [bandName, setBandName] = useState('');
   const [selectedMembers, setSelectedMembers] = useState<SelectedMember[]>([]);
+  // Members who aren't on ShowSpot yet: linked automatically when they sign up with this email
+  const [offAppMembers, setOffAppMembers] = useState<{ name: string; role: string; email: string }[]>([]);
+  const [newMemberName, setNewMemberName] = useState('');
+  const [newMemberRole, setNewMemberRole] = useState('');
+  const [newMemberEmail, setNewMemberEmail] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Artist[]>([]);
   const [loading, setLoading] = useState(false);
@@ -130,7 +135,7 @@ const Create = () => {
   const [bandStep, setBandStep] = useState(1);
 
   const totalSteps = 5;
-  const totalBandSteps = 3;
+  const totalBandSteps = 2;
 
   // Check if current user is an artist
   useEffect(() => {
@@ -469,7 +474,7 @@ const Create = () => {
   const canProceedFromBandStep = (step: number): boolean => {
     switch (step) {
       case 1: return bandName.trim().length >= 2;
-      case 2: return selectedMembers.length >= 2;
+      case 2: return selectedMembers.length + offAppMembers.length >= 2;
       default: return false;
     }
   };
@@ -483,6 +488,27 @@ const Create = () => {
     }] : []);
     setSearchQuery('');
     setSearchResults([]);
+    setOffAppMembers([]);
+    setNewMemberName('');
+    setNewMemberRole('');
+    setNewMemberEmail('');
+  };
+
+  const addOffAppMember = () => {
+    const name = newMemberName.trim();
+    const email = newMemberEmail.trim().toLowerCase();
+    if (name.length < 2) {
+      ToastManager.warning("Enter the member's name");
+      return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      ToastManager.warning('That email doesn\'t look right');
+      return;
+    }
+    setOffAppMembers([...offAppMembers, { name, role: newMemberRole.trim(), email }]);
+    setNewMemberName('');
+    setNewMemberRole('');
+    setNewMemberEmail('');
   };
 
   const resetShowWizard = () => {
@@ -698,104 +724,53 @@ const Create = () => {
   };
 
   const handleCreateBand = async () => {
-    if (!bandName.trim()) {
+    if (bandName.trim().length < 2) {
       ToastManager.warning('Please enter a band name');
       return;
     }
-
-    if (selectedMembers.length < 2) {
-      ToastManager.warning('A band must have at least 2 members');
+    if (selectedMembers.length + offAppMembers.length < 2) {
+      ToastManager.warning('Add at least one other member');
       return;
     }
-
     if (!currentArtist) {
-      ToastManager.error('Could not find current artist information');
+      ToastManager.error('Create your artist profile first');
       return;
     }
 
     setLoading(true);
     try {
-      // Create consensus array - creator is automatically accepted, others are pending
-      const consensus = selectedMembers.map(member => ({
-        member: member.artist_id,
-        accepted: member.artist_id === currentArtist.artist_id
-      }));
+      // Band is active right away. ShowSpot artists get an Accept/Decline request;
+      // members not on ShowSpot are linked automatically when they sign up with their email.
+      const { data: bandId, error } = await supabase.rpc('create_band', {
+        p_name: bandName.trim(),
+        p_artist_ids: selectedMembers.filter(m => m.artist_id !== currentArtist.artist_id).map(m => m.artist_id),
+        p_invites: offAppMembers.map(m => ({ name: m.name, role: m.role, email: m.email })),
+      });
+      if (error || !bandId) throw error ?? new Error('No band id returned');
 
-      const memberIds = selectedMembers.map(m => m.artist_id);
-
-      const insertData = {
-        band_creator: String(currentArtist.artist_id),
-        band_name: String(bandName.trim()),
-        band_status: String('pending'),
-        band_profile_picture: String(''),
-        band_secondary_pictures: [] as string[],
-        band_members: memberIds,
-        band_consensus: consensus
-      };
-
-      const { data, error } = await supabase
-        .from('bands')
-        .insert(insertData)
-        .select()
-        .single();
-
-      if (error) {
-        console.error('Insert failed:', error);
-        throw error;
+      if (offAppMembers.some(m => m.email)) {
+        // Let members who aren't on ShowSpot know they've been added. Not critical if it fails.
+        supabase.functions
+          .invoke('web-tickets', { body: { action: 'band-invite-emails', band_id: bandId } })
+          .catch(e => console.warn('Band invite emails failed:', e));
       }
 
-      // Send band invitations to all members
-      const invitationResult = await notificationService.sendBandInvitations(
-        currentArtist.artist_id,
-        currentArtist.artist_name,
-        data.band_id,
-        bandName.trim(),
-        selectedMembers
+      const name = bandName.trim();
+      ToastManager.success(`${name} is on ShowSpot!`);
+      resetBandWizard();
+      setCurrentFlow('selection');
+      Alert.alert(
+        `${name} is live`,
+        'Your bandmates will get a request to confirm. What next?',
+        [
+          { text: 'Add Pictures', onPress: () => navigation.navigate('BandPicture', { band_id: bandId }) },
+          { text: 'View Profile', onPress: () => navigation.navigate('BandPublicProfile', { band_id: bandId }) },
+          { text: 'Done', style: 'cancel' },
+        ]
       );
-
-      if (!invitationResult.success) {
-        console.warn('Some invitations failed to send:', invitationResult.error);
-      }
-
-      ToastManager.success(`${bandName} has been created! Invitations sent to all members.`);
-
-      // Navigate to band profile after a brief delay
-      setTimeout(() => {
-        Alert.alert(
-          'Band Created!',
-          'What would you like to do next?',
-          [
-            {
-              text: 'Add Pictures',
-              onPress: () => {
-                resetBandWizard();
-                setCurrentFlow('selection');
-                navigation.navigate('BandPicture', { band_id: data.band_id });
-              }
-            },
-            {
-              text: 'View Profile',
-              onPress: () => {
-                resetBandWizard();
-                setCurrentFlow('selection');
-                navigation.navigate('BandPublicProfile', { band_id: data.band_id });
-              }
-            },
-            {
-              text: 'Done',
-              style: 'cancel',
-              onPress: () => {
-                resetBandWizard();
-                setCurrentFlow('selection');
-              }
-            }
-          ]
-        );
-      }, 500);
-
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error creating band:', error);
-      ToastManager.error('Could not create band. Please try again.');
+      ToastManager.error(error?.message || 'Could not create band. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -824,9 +799,9 @@ const Create = () => {
                 <Ionicons name="people-outline" size={24} color="#fff" />
               </LinearGradient>
               <View style={styles.optionTextGroup}>
-                <Text style={styles.optionTitle}>Form a Band</Text>
+                <Text style={styles.optionTitle}>Add Your Band</Text>
                 <Text style={styles.optionDescription}>
-                  Create a musical collective with other artists
+                  Put your band on ShowSpot. Bandmates can join later
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
@@ -910,7 +885,7 @@ const Create = () => {
               <View style={styles.bandMemberDetails}>
                 <Text style={styles.bandMemberName}>{member.artist_name}</Text>
                 <Text style={styles.bandMemberRole}>
-                  {index === 0 ? 'Band Creator (You)' : 'Invited Member'}
+                  {index === 0 ? 'You' : 'On ShowSpot: gets a request to confirm'}
                 </Text>
               </View>
             </View>
@@ -928,10 +903,10 @@ const Create = () => {
 
       {/* Search Section */}
       <View style={styles.bandSearchSection}>
-        <Text style={styles.bandSearchTitle}>Invite Artists</Text>
+        <Text style={styles.bandSearchTitle}>Bandmates on ShowSpot</Text>
         <TextInput
           style={styles.bandTextInput}
-          placeholder="Search for artists to invite..."
+          placeholder="Search artist names..."
           placeholderTextColor="rgba(255,255,255,0.5)"
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -973,73 +948,76 @@ const Create = () => {
         )}
       </View>
 
-      {selectedMembers.length < 2 && (
-        <View style={styles.bandMinMembersHint}>
-          <Text style={styles.bandMinMembersText}>
-            Add at least {2 - selectedMembers.length} more member{selectedMembers.length === 1 ? '' : 's'} to continue
-          </Text>
-        </View>
-      )}
-    </View>
-  );
-
-  // Band Wizard Step 3: Review & Create
-  const renderBandReviewStep = () => (
-    <View style={styles.bandStepContent}>
-      <View style={styles.bandReviewCard}>
-        <Text style={styles.bandReviewLabel}>Band Name</Text>
-        <Text style={styles.bandReviewValue}>{bandName}</Text>
-      </View>
-
-      <View style={styles.bandReviewCard}>
-        <Text style={styles.bandReviewLabel}>Members ({selectedMembers.length})</Text>
-        {selectedMembers.map((member, index) => (
-          <View key={member.artist_id} style={styles.bandReviewMember}>
-            <Ionicons
-              name={index === 0 ? 'star' : 'musical-note'}
-              size={14}
-              color="#fff"
-              style={styles.bandReviewMemberIcon}
-            />
-            <Text style={styles.bandReviewMemberName}>{member.artist_name}</Text>
-            <Text style={styles.bandReviewMemberRole}>
-              {index === 0 ? 'Creator' : 'Member'}
-            </Text>
+      {/* Members not on ShowSpot yet */}
+      <View style={styles.bandSearchSection}>
+        <Text style={styles.bandSearchTitle}>Not on ShowSpot yet?</Text>
+        <Text style={styles.bandInputHint}>
+          Add them by name. With their email, they'll be linked to the band automatically when they join.
+        </Text>
+        {offAppMembers.map((m, i) => (
+          <View key={`${m.name}-${i}`} style={styles.bandMemberCard}>
+            <View style={styles.bandMemberInfo}>
+              <View style={styles.bandMemberBadge}>
+                <Ionicons name="person-add-outline" size={16} color="#fff" />
+              </View>
+              <View style={styles.bandMemberDetails}>
+                <Text style={styles.bandMemberName}>{m.name}{m.role ? ` · ${m.role}` : ''}</Text>
+                <Text style={styles.bandMemberRole}>{m.email ? `Invite goes to ${m.email}` : 'No email: add it later to link them'}</Text>
+              </View>
+            </View>
+            <TouchableOpacity
+              style={styles.bandMemberRemove}
+              onPress={() => setOffAppMembers(offAppMembers.filter((_, j) => j !== i))}
+            >
+              <Text style={styles.bandMemberRemoveText}>×</Text>
+            </TouchableOpacity>
           </View>
         ))}
-      </View>
-
-      <View style={styles.bandReviewInfo}>
-        <Text style={styles.bandReviewInfoTitle}>What happens next?</Text>
-        <Text style={styles.bandReviewInfoText}>
-          • Your band will be created with a "pending" status
-        </Text>
-        <Text style={styles.bandReviewInfoText}>
-          • Invitations will be sent to all members
-        </Text>
-        <Text style={styles.bandReviewInfoText}>
-          • Once all members accept, the band becomes active
-        </Text>
-        <Text style={styles.bandReviewInfoText}>
-          • You can add band photos and music after creation
-        </Text>
+        <TextInput
+          style={[styles.bandTextInput, { marginTop: 8 }]}
+          placeholder="Name"
+          placeholderTextColor="rgba(255,255,255,0.5)"
+          value={newMemberName}
+          onChangeText={setNewMemberName}
+        />
+        <TextInput
+          style={[styles.bandTextInput, { marginTop: 8 }]}
+          placeholder="Instrument (optional)"
+          placeholderTextColor="rgba(255,255,255,0.5)"
+          value={newMemberRole}
+          onChangeText={setNewMemberRole}
+        />
+        <TextInput
+          style={[styles.bandTextInput, { marginTop: 8 }]}
+          placeholder="Email (optional)"
+          placeholderTextColor="rgba(255,255,255,0.5)"
+          value={newMemberEmail}
+          onChangeText={setNewMemberEmail}
+          autoCapitalize="none"
+          keyboardType="email-address"
+        />
+        <TouchableOpacity style={[styles.bandSearchResultAdd, { alignSelf: 'flex-start', marginTop: 8 }]} onPress={addOffAppMember}>
+          <Text style={styles.bandSearchResultAddText}>+ Add member</Text>
+        </TouchableOpacity>
       </View>
 
       <TouchableOpacity
         style={[
           styles.bandCreateButton,
-          loading && styles.bandCreateButtonDisabled
+          (loading || selectedMembers.length + offAppMembers.length < 2) && styles.bandCreateButtonDisabled
         ]}
         onPress={handleCreateBand}
-        disabled={loading}
+        disabled={loading || selectedMembers.length + offAppMembers.length < 2}
       >
         {loading ? (
           <ActivityIndicator color="#fff" size="small" />
         ) : (
           <>
-            <Text style={styles.bandCreateButtonText}>Create Band</Text>
+            <Text style={styles.bandCreateButtonText}>Add {bandName.trim() || 'Band'}</Text>
             <Text style={styles.bandCreateButtonSubtext}>
-              {selectedMembers.length} members • Invitations will be sent
+              {selectedMembers.length + offAppMembers.length < 2
+                ? 'Add at least one bandmate'
+                : `${selectedMembers.length + offAppMembers.length} members · live right away`}
             </Text>
           </>
         )}
@@ -1049,7 +1027,7 @@ const Create = () => {
 
   // Render full-screen band wizard
   const renderBandWizard = () => {
-    const stepTitles = ['Band Details', 'Add Members', 'Review & Create'];
+    const stepTitles = ['Band Name', 'Members'];
     const stepIcons: (keyof typeof Ionicons.glyphMap)[] = [
       'people-outline',
       'mic-outline',
@@ -1091,7 +1069,7 @@ const Create = () => {
             <View style={styles.bandWizardIconBadge}>
               <Ionicons name={stepIcons[bandStep - 1]} size={28} color="#fff" />
             </View>
-            <Text style={styles.bandWizardTitle}>Form a Band</Text>
+            <Text style={styles.bandWizardTitle}>Add Your Band</Text>
             <Text style={styles.bandWizardSubtitle}>
               Step {bandStep} of {totalBandSteps}: {stepTitles[bandStep - 1]}
             </Text>
@@ -1132,11 +1110,10 @@ const Create = () => {
           <View style={styles.bandStepContainer}>
             {bandStep === 1 && renderBandDetailsStep()}
             {bandStep === 2 && renderBandMembersStep()}
-            {bandStep === 3 && renderBandReviewStep()}
           </View>
 
           {/* Navigation Footer */}
-          {bandStep < 3 && (
+          {bandStep < 2 && (
             <View style={styles.bandNavFooter}>
               <TouchableOpacity
                 style={[
@@ -1148,7 +1125,7 @@ const Create = () => {
                 disabled={!canProceedFromBandStep(bandStep)}
               >
                 <Text style={styles.bandNavButtonText}>
-                  {bandStep === 2 ? 'Review Band' : 'Continue'}
+                  Continue
                 </Text>
               </TouchableOpacity>
             </View>

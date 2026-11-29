@@ -42,8 +42,14 @@ export interface TicketWithShow extends Ticket {
       venue_name: string;
       venue_profile_image?: string;
     };
+    // present when the show was posted on the ShowSpot website
+    web_shows?: { headliner: string; slug: string; poster_url?: string | null; starts_at?: string } | { headliner: string; slug: string; poster_url?: string | null; starts_at?: string }[] | null;
   };
 }
+
+// Supabase returns a one-to-one embed as an object or a one-item array depending on inference.
+export const webShowOf = (t: TicketWithShow) =>
+  (Array.isArray(t.shows?.web_shows) ? t.shows.web_shows[0] : t.shows?.web_shows) ?? null;
 
 class TicketService {
   // Create a new ticket after successful payment
@@ -160,11 +166,17 @@ class TicketService {
             venues:show_venue (
               venue_name,
               venue_profile_image
+            ),
+            web_shows (
+              headliner,
+              slug,
+              poster_url,
+              starts_at
             )
           )
         `)
         .eq('purchaser_id', userId)
-        .eq('payment_status', 'active')
+        .in('payment_status', ['active', 'paid', 'free']) // web tickets are 'paid' or 'free'
         .order('created_at', { ascending: false });
 
       if (error) {

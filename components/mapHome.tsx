@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import { StyleSheet, View, Dimensions, Text, TouchableOpacity, StatusBar, ScrollView, Image, Animated, Easing } from "react-native";
+import { StyleSheet, View, Dimensions, Text, TouchableOpacity, StatusBar, ScrollView, Image, Animated, Easing, Linking } from "react-native";
 import MapView, { Marker, Callout } from "react-native-maps";
 import * as Location from "expo-location";
 import { useNavigation } from "@react-navigation/native";
@@ -147,9 +147,10 @@ const MapHome = () => {
           show_status,
           show_date,
           show_voters,
-          venues!show_venue(venue_name, venue_profile_image)
+          venues!show_venue(venue_name, venue_profile_image),
+          web_shows(headliner, slug, poster_url, starts_at, is_listed, is_demo)
         `)
-        .in('show_status', ['active', 'pending'])
+        .in('show_status', ['active', 'pending', 'web'])
         .order('show_date', { ascending: true });
 
       if (error) {
@@ -161,11 +162,22 @@ const MapHome = () => {
         ...show,
         venues: (Array.isArray(show.venues) ? show.venues[0] : show.venues) as
           { venue_name: string; venue_profile_image: string | null } | null,
-      }));
+        // shows posted on the ShowSpot website (status 'web') carry their headliner/flyer here
+        web: (Array.isArray(show.web_shows) ? show.web_shows[0] : show.web_shows) as
+          { headliner: string; slug: string; poster_url: string | null; starts_at: string; is_listed: boolean; is_demo: boolean } | null,
+      })).filter(show =>
+        show.show_status !== 'web' ||
+        (show.web && show.web.is_listed && !show.web.is_demo && new Date(show.web.starts_at).getTime() > Date.now() - 6 * 3600e3)
+      );
 
       // Process shows to gather member images
       const processedShows = await Promise.all((allShows || []).map(async (show) => {
         const memberImages = [];
+
+        // Web shows lead with their flyer
+        if (show.web?.poster_url) {
+          memberImages.push(show.web.poster_url);
+        }
 
         // Add venue image first
         if (show.venues?.venue_profile_image) {
@@ -752,7 +764,9 @@ const MapHome = () => {
                 show={show}
                 hasVoted={userVotes[show.show_id] || false}
                 onVote={() => handleVoteShow(show.show_id)}
-                onPress={() => navigation.navigate('ShowBill', { show_id: show.show_id })}
+                onPress={() => show.web
+                  ? Linking.openURL(`https://showspot.albanyfirst.org/s/${show.web.slug}`)
+                  : navigation.navigate('ShowBill', { show_id: show.show_id })}
               />
             ))
           )}
@@ -1646,8 +1660,8 @@ const ShowCard = ({ show, hasVoted, onVote, onPress }) => {
             )}
 
             {/* Status Badge */}
-            <View style={[styles.statusBadge, show.show_status === 'active' ? styles.activeBadge : styles.pendingBadge]}>
-              <Text style={styles.statusText}>{(show.show_status || 'pending').toUpperCase()}</Text>
+            <View style={[styles.statusBadge, show.show_status === 'active' || show.web ? styles.activeBadge : styles.pendingBadge]}>
+              <Text style={styles.statusText}>{show.web ? 'TICKETS' : (show.show_status || 'pending').toUpperCase()}</Text>
             </View>
 
             {/* Image count indicator */}
@@ -1662,7 +1676,7 @@ const ShowCard = ({ show, hasVoted, onVote, onPress }) => {
           <View style={styles.showCardDetails}>
             <View style={styles.showCardInfo}>
               <Text style={styles.showHeadliner} numberOfLines={1}>
-                {getHeadlinerFromMembers(show.show_members)}
+                {show.web?.headliner || getHeadlinerFromMembers(show.show_members)}
               </Text>
               <Text style={styles.showVenue} numberOfLines={1}>
                 @ {show.venues?.venue_name || show.venue_name}

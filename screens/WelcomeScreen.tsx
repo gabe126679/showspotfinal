@@ -10,6 +10,7 @@ import {
   Animated,
   Easing,
   ScrollView,
+  Linking,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -345,9 +346,9 @@ const WelcomeScreen = () => {
 
           <Text style={styles.termsText}>
             By continuing, you agree to our{" "}
-            <Text style={styles.termsLink}>Terms of Service</Text>
+            <Text style={styles.termsLink} onPress={() => Linking.openURL("https://showspot.albanyfirst.org/terms")}>Terms of Service</Text>
             {" "}and{" "}
-            <Text style={styles.termsLink}>Privacy Policy</Text>
+            <Text style={styles.termsLink} onPress={() => Linking.openURL("https://showspot.albanyfirst.org/privacy")}>Privacy Policy</Text>
           </Text>
         </Animated.View>
         </ScrollView>

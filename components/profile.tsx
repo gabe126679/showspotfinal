@@ -14,6 +14,7 @@ import {
   Platform,
   Vibration,
   Modal,
+  Linking,
 } from "react-native";
 import { PanGestureHandler, State } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,7 +28,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import SongUploadForm from "./SongUploadForm";
 import { useMusicPlayer } from "./player";
 import { songPurchaseService, SongPurchase } from "../services/songPurchaseService";
-import { ticketService, TicketWithShow } from "../services/ticketService";
+import { ticketService, TicketWithShow, webShowOf } from "../services/ticketService";
 import QRCodeModal from "./QRCodeModal";
 import { formatShowDate } from '../utils/dateUtils';
 import { playlistService, Playlist } from "../services/playlistService";
@@ -1475,6 +1476,17 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
           </LinearGradient>
         </PanGestureHandler>
 
+        {/* Venue tools live on the ShowSpot website: post shows, flyer QR codes, sales, guest list, door check-in, payouts */}
+        {activeProfile === 'venue' && isOwner && (
+          <TouchableOpacity
+            style={styles.venueToolsButton}
+            onPress={() => Linking.openURL('https://showspot.albanyfirst.org/venue')}
+          >
+            <Text style={styles.venueToolsTitle}>🎟  Your shows & ticket sales</Text>
+            <Text style={styles.venueToolsSub}>Post shows, flyers & QR codes, guest list, door check-in, payouts</Text>
+          </TouchableOpacity>
+        )}
+
         {/* Scrollable tabs */}
         <ScrollView
           style={styles.tabsContainer}
@@ -1564,13 +1576,15 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                         >
                           <Image 
                             source={{ 
-                              uri: ticket.shows.venues?.venue_profile_image || 'https://via.placeholder.com/50' 
+                              uri: webShowOf(ticket)?.poster_url || ticket.shows.venues?.venue_profile_image || 'https://via.placeholder.com/50' 
                             }}
                             style={styles.showImage}
                           />
                           <View style={styles.showInfo}>
                             <Text style={styles.showTitle}>
-                              {ticket.shows.venues?.venue_name || 'Venue TBD'}
+                              {webShowOf(ticket)?.headliner
+                                ? `${webShowOf(ticket)!.headliner} · ${ticket.shows.venues?.venue_name || 'Venue TBD'}`
+                                : ticket.shows.venues?.venue_name || 'Venue TBD'}
                             </Text>
                             <Text style={styles.showDetails}>
                               {formatShowDate(ticket.shows.show_date)} 
@@ -1580,7 +1594,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                               styles.ticketPrice,
                               { color: '#28a745' }
                             ]}>
-                              ${ticket.ticket_price} • {ticket.ticket_status === 'scanned' ? 'Used' : 'Valid'}
+                              ${ticket.ticket_price} • {ticket.ticket_status === 'scanned' || ticket.ticket_status === 'used' ? 'Used' : 'Valid'}
                             </Text>
                             <Text style={styles.ticketInstructions}>
                               Tap to view QR code
@@ -3760,6 +3774,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: 'bold',
     textAlign: 'center',
+  },
+  venueToolsButton: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 4,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: '#2a2882',
+  },
+  venueToolsTitle: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  venueToolsSub: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 12,
+    marginTop: 3,
   },
 });
 

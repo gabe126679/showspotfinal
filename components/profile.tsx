@@ -30,7 +30,7 @@ import { useMusicPlayer } from "./player";
 import { songPurchaseService, SongPurchase } from "../services/songPurchaseService";
 import { ticketService, TicketWithShow, webShowOf } from "../services/ticketService";
 import QRCodeModal from "./QRCodeModal";
-import { formatShowDate } from '../utils/dateUtils';
+import { formatShowDate, formatShowWhen, showHeadliner } from '../utils/dateUtils';
 import { playlistService, Playlist } from "../services/playlistService";
 import PlaylistCreationModal from "./PlaylistCreationModal";
 import { albumService, Album, AlbumPurchase } from "../services/albumService";
@@ -63,11 +63,13 @@ const GESTURE_AREA_HEIGHT = 95; // Our gesture area height
 const HEADER_HEIGHT = 85;
 const FOOTER_HEIGHT = 85;
 const HANDLE_HEIGHT = 30;
-const TAB_HEIGHT = 80;
+const TAB_HEIGHT = 58;
 const COLLAPSED_HEIGHT = 150; // Reduced to eliminate gap
 const COLLAPSED_TRANSLATE_Y = SCREEN_HEIGHT - COLLAPSED_HEIGHT - FOOTER_HEIGHT;
-// Optimized height for iPhone 16 - removes white gap
-const IMAGE_SECTION_HEIGHT = 610; // Further increased to eliminate white space
+// Open panel stops just under the Artist/Spotter/Venue switcher instead of covering it
+const EXPANDED_TRANSLATE_Y = 30;
+// Photo fills the space between the switcher and the collapsed panel on any screen size
+const IMAGE_SECTION_HEIGHT = SCREEN_HEIGHT - 215;
 
 type ProfileType = 'spotter' | 'artist' | 'venue';
 
@@ -867,9 +869,9 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
         }
       },
       onPanResponderMove: (_, gestureState) => {
-        const currentValue = expanded ? 0 : COLLAPSED_TRANSLATE_Y;
+        const currentValue = expanded ? EXPANDED_TRANSLATE_Y : COLLAPSED_TRANSLATE_Y;
         const newValue = currentValue + gestureState.dy;
-        const constrainedValue = Math.max(0, Math.min(COLLAPSED_TRANSLATE_Y, newValue));
+        const constrainedValue = Math.max(EXPANDED_TRANSLATE_Y, Math.min(COLLAPSED_TRANSLATE_Y, newValue));
         panelTranslateY.setValue(constrainedValue);
       },
       onPanResponderRelease: (_, gestureState) => {
@@ -888,7 +890,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
         } else if (shouldCollapse) {
           collapsePanel();
         } else {
-          const targetValue = expanded ? 0 : COLLAPSED_TRANSLATE_Y;
+          const targetValue = expanded ? EXPANDED_TRANSLATE_Y : COLLAPSED_TRANSLATE_Y;
           Animated.spring(panelTranslateY, {
             toValue: targetValue,
             useNativeDriver: true,
@@ -905,11 +907,11 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
     
     Animated.parallel([
       Animated.spring(panelTranslateY, {
-        toValue: 0,
+        toValue: EXPANDED_TRANSLATE_Y,
         useNativeDriver: true,
         tension: 120,
         friction: 7,
-        overshootClamping: false,
+        overshootClamping: true,
       }),
       Animated.timing(handleOpacity, {
         toValue: 0.6,
@@ -1303,7 +1305,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
               ]}
               onPress={() => handleProfileSwitch('artist')}
             >
-              <Ionicons name="mic-outline" size={20} color="#fff" style={styles.buttonIcon} />
+              <Ionicons name="mic-outline" size={18} color={activeProfile === 'artist' && isArtist ? "#ff00ff" : "#666"} style={styles.buttonIcon} />
               <Text style={[
                 styles.modernHeaderButtonText,
                 activeProfile === 'artist' && isArtist && styles.activeModernButtonText
@@ -1319,7 +1321,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
               ]}
               onPress={() => handleProfileSwitch('spotter')}
             >
-              <Ionicons name="person-outline" size={20} color="#fff" style={styles.buttonIcon} />
+              <Ionicons name="person-outline" size={18} color={activeProfile === 'spotter' ? "#ff00ff" : "#666"} style={styles.buttonIcon} />
               <Text style={[
                 styles.modernHeaderButtonText,
                 activeProfile === 'spotter' && styles.activeModernButtonText
@@ -1335,7 +1337,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
               ]}
               onPress={() => handleProfileSwitch('venue')}
             >
-              <Ionicons name="business-outline" size={20} color="#fff" style={styles.buttonIcon} />
+              <Ionicons name="business-outline" size={18} color={activeProfile === 'venue' && isVenue ? "#ff00ff" : "#666"} style={styles.buttonIcon} />
               <Text style={[
                 styles.modernHeaderButtonText,
                 activeProfile === 'venue' && isVenue && styles.activeModernButtonText
@@ -1639,10 +1641,10 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                         >
                           <View style={styles.showInfo}>
                             <Text style={styles.showTitle}>
-                              Show at {show.venues?.venue_name || 'Unknown Venue'}
+                              {showHeadliner(show)} at {show.venues?.venue_name || 'TBD'}
                             </Text>
                             <Text style={styles.showDate}>
-                              {show.show_date || show.show_preferred_date} at {show.show_time || show.show_preferred_time}
+                              {formatShowWhen(show.show_date || show.show_preferred_date, show.show_time || show.show_preferred_time)}
                             </Text>
                             <Text style={styles.showStatus}>Status: {show.show_status}</Text>
                             <Text style={styles.showLineup}>
@@ -1758,14 +1760,13 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                           />
                           <View style={styles.showInfo}>
                             <Text style={styles.showTitle}>
-                              {activeProfile === 'venue' 
-                                ? `Show at ${venueData?.venue_name || 'Your Venue'}`
-                                : `Show at ${show.venues?.venue_name || 'Unknown Venue'}`
+                              {activeProfile === 'venue'
+                                ? showHeadliner(show)
+                                : `${showHeadliner(show)} at ${show.venues?.venue_name || 'TBD'}`
                               }
                             </Text>
                             <Text style={styles.showDetails}>
-                              {show.show_date ? new Date(show.show_date).toLocaleDateString() : 'Date TBD'} 
-                              {show.show_time ? ` at ${show.show_time}` : ''}
+                              {formatShowWhen(show.show_date || show.show_preferred_date, show.show_time || show.show_preferred_time)}
                             </Text>
                             <Text style={[
                               styles.showStatus,
@@ -1840,14 +1841,13 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                           />
                           <View style={styles.showInfo}>
                             <Text style={styles.showTitle}>
-                              {activeProfile === 'venue' 
-                                ? `Show at ${venueData?.venue_name || 'Your Venue'}`
-                                : `Show at ${show.venues?.venue_name || 'Unknown Venue'}`
+                              {activeProfile === 'venue'
+                                ? showHeadliner(show)
+                                : `${showHeadliner(show)} at ${show.venues?.venue_name || 'TBD'}`
                               }
                             </Text>
                             <Text style={styles.showDetails}>
-                              {show.show_date ? new Date(show.show_date).toLocaleDateString() : 'Date TBD'} 
-                              {show.show_time ? ` at ${show.show_time}` : ''}
+                              {formatShowWhen(show.show_date || show.show_preferred_date, show.show_time || show.show_preferred_time)}
                             </Text>
                             <Text style={[
                               styles.showStatus,
@@ -2660,7 +2660,8 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: 15,
+    paddingLeft: 15,
+    paddingRight: 72, // leave room for the floating settings button
     paddingTop: 50,
     paddingBottom: 10,
     zIndex: 20, // Above image section
@@ -2682,11 +2683,11 @@ const styles = StyleSheet.create({
   },
   modernHeaderButton: {
     alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
     borderRadius: 15,
     backgroundColor: "transparent",
-    minWidth: 80,
+    minWidth: 72,
   },
   activeModernButton: {
     backgroundColor: "rgba(255, 0, 255, 0.1)",
@@ -2694,7 +2695,7 @@ const styles = StyleSheet.create({
     borderColor: "#ff00ff",
   },
   buttonIcon: {
-    marginBottom: 4,
+    marginBottom: 2,
   },
   modernHeaderButtonText: {
     fontSize: 13,

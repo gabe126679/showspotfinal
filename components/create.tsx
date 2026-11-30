@@ -56,7 +56,7 @@ interface SelectedMember {
 interface Venue {
   venue_id: string;
   venue_name: string;
-  venue_address?: string | { address?: string; city?: string; latitude?: number; longitude?: number } | null;
+  venue_address?: string | { address?: string; formatted_address?: string; city?: string; latitude?: number; longitude?: number } | null;
 }
 
 interface Band {
@@ -134,7 +134,7 @@ const Create = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [bandStep, setBandStep] = useState(1);
 
-  const totalSteps = 5;
+  const totalSteps = 4;
   const totalBandSteps = 2;
 
   // Check if current user is an artist
@@ -1137,12 +1137,11 @@ const Create = () => {
 
   // Render full-screen show wizard
   const renderShowWizard = () => {
-    const stepTitles = ['Select Venue', 'Build Lineup', 'Set Date & Time', 'Review Details', 'Create Show'];
+    const stepTitles = ['Pick a Venue', 'Build the Lineup', 'Date & Time', 'Review & Send'];
     const stepIcons: (keyof typeof Ionicons.glyphMap)[] = [
       'location-outline',
       'musical-notes-outline',
       'calendar-outline',
-      'eye-outline',
       'checkmark-done-outline',
     ];
 
@@ -1222,17 +1221,20 @@ const Create = () => {
 
           {/* Step Content */}
           <View style={styles.showStepContainer}>
-            <Text style={styles.showStepTitle}>{stepIcons[currentStep - 1]} {stepTitles[currentStep - 1]}</Text>
 
             {currentStep === 1 && renderVenueStep()}
             {currentStep === 2 && renderLineupStep()}
             {currentStep === 3 && renderDateTimeStep()}
-            {currentStep === 4 && renderReviewStep()}
-            {currentStep === 5 && renderSubmitStep()}
+            {currentStep === 4 && (
+              <>
+                {renderReviewStep()}
+                {renderSubmitStep()}
+              </>
+            )}
           </View>
 
           {/* Navigation Footer */}
-          {currentStep < 5 && (
+          {currentStep < 4 && (
             <View style={styles.showNavFooter}>
               <TouchableOpacity
                 style={[
@@ -1244,7 +1246,7 @@ const Create = () => {
                 disabled={!canProceedFromStep(currentStep)}
               >
                 <Text style={styles.showNavButtonText}>
-                  {currentStep === 4 ? 'Ready to Submit' : 'Continue'}
+                  Continue
                 </Text>
               </TouchableOpacity>
             </View>
@@ -1273,7 +1275,7 @@ const Create = () => {
             <Text style={styles.showSelectedAddress}>
               {typeof showVenue.venue_address === 'string'
                 ? showVenue.venue_address
-                : showVenue.venue_address.address || 'Address available'
+                : showVenue.venue_address.address || showVenue.venue_address.formatted_address || ''
               }
             </Text>
           )}
@@ -1669,26 +1671,11 @@ const Create = () => {
         <View style={styles.showSubmitIconBadge}>
           <Ionicons name="checkmark-done-outline" size={36} color="#fff" />
         </View>
-        <Text style={styles.showSubmitTitle}>Ready to Create Your Show?</Text>
+        <Text style={styles.showSubmitTitle}>Send it to the venue</Text>
         <Text style={styles.showSubmitDescription}>
-          Your show will be created and invitations sent to all performers and the venue.
-          They'll need to accept before the show becomes active.
+          The venue gets your request first and sets the ticket price. Once they say yes,
+          every act is asked to confirm, and the show goes live when they all accept.
         </Text>
-
-        <View style={styles.showSubmitSummary}>
-          <View style={styles.showSubmitSummaryRow}>
-            <Ionicons name="location-outline" size={14} color="#fff" />
-            <Text style={styles.showSubmitSummaryText}>{showVenue?.venue_name}</Text>
-          </View>
-          <View style={styles.showSubmitSummaryRow}>
-            <Ionicons name="musical-notes-outline" size={14} color="#fff" />
-            <Text style={styles.showSubmitSummaryText}>{showMembers.length} performers</Text>
-          </View>
-          <View style={styles.showSubmitSummaryRow}>
-            <Ionicons name="calendar-outline" size={14} color="#fff" />
-            <Text style={styles.showSubmitSummaryText}>{showDate} at {showTime}</Text>
-          </View>
-        </View>
 
         <TouchableOpacity
           style={[
@@ -1702,10 +1689,7 @@ const Create = () => {
             <ActivityIndicator color="#fff" size="small" />
           ) : (
             <>
-              <Text style={styles.showCreateButtonText}>Create Show</Text>
-              <Text style={styles.showCreateButtonSubtext}>
-                Invitations will be sent automatically
-              </Text>
+              <Text style={styles.showCreateButtonText}>Send to Venue</Text>
             </>
           )}
         </TouchableOpacity>

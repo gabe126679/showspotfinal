@@ -29,7 +29,9 @@ class NotificationService {
   // Create a new notification
   async createNotification(data: NotificationData): Promise<{ success: boolean; error?: string; data?: any }> {
     try {
-      const { data: notification, error } = await supabase
+      // No .select() here: the sender can't read a notification addressed to someone else,
+      // and asking for the row back makes Postgres reject the whole insert.
+      const { error } = await supabase
         .from('notifications')
         .insert([{
           notification_type: data.notification_type,
@@ -41,16 +43,14 @@ class NotificationService {
           is_read: data.is_read || false,
           action_required: data.action_required || false,
           expires_at: data.expires_at || null,
-        }])
-        .select()
-        .single();
+        }]);
 
       if (error) {
         console.error('Error creating notification:', error);
         return { success: false, error: error.message };
       }
 
-      return { success: true, data: notification };
+      return { success: true };
     } catch (error: any) {
       console.error('Unexpected error creating notification:', error);
       return { success: false, error: error.message };

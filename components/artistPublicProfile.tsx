@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
+import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop } from '../utils/slidePanel';
 import {
   StyleSheet,
   View,
@@ -58,11 +59,11 @@ const GESTURE_AREA_HEIGHT = 95; // Our gesture area height
 const HEADER_HEIGHT = 85;
 const FOOTER_HEIGHT = 85;
 const HANDLE_HEIGHT = 30;
-const TAB_HEIGHT = 80;
+const TAB_HEIGHT = PANEL_ROW_HEIGHT;
 const COLLAPSED_HEIGHT = 180;
-const COLLAPSED_TRANSLATE_Y = SCREEN_HEIGHT - COLLAPSED_HEIGHT - FOOTER_HEIGHT;
+// Closed/open positions and photo size come from the shared panel sizing (fits every iPhone)
+const { COLLAPSED_TRANSLATE_Y, EXPANDED_TRANSLATE_Y, IMAGE_SECTION_HEIGHT } = publicPanelMetrics(COLLAPSED_HEIGHT - 50);
 // Optimized height for iPhone 16 - focus on images as primary visual  
-const IMAGE_SECTION_HEIGHT = 610; // Matching bandPublicProfile exactly
 
 interface TabData {
   id: string;
@@ -278,7 +279,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         if (!expanded && gestureState.dy < 0) {
           const currentValue = COLLAPSED_TRANSLATE_Y;
           const newValue = currentValue + gestureState.dy;
-          const constrainedValue = Math.max(0, Math.min(COLLAPSED_TRANSLATE_Y, newValue));
+          const constrainedValue = Math.max(EXPANDED_TRANSLATE_Y, Math.min(COLLAPSED_TRANSLATE_Y, newValue));
           panelTranslateY.setValue(constrainedValue);
         }
       },
@@ -308,7 +309,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
     
     Animated.parallel([
       Animated.spring(panelTranslateY, {
-        toValue: 0,
+        toValue: EXPANDED_TRANSLATE_Y,
         useNativeDriver: true,
         tension: 120,
         friction: 7,
@@ -1347,7 +1348,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
       <SafeAreaView style={styles.container}>
         <LinearGradient
           colors={["#2a2882", "#ff00ff"]}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
         <ShowSpotHeader 
           showBackButton={true}
@@ -1373,7 +1374,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
       <SafeAreaView style={styles.container}>
         <LinearGradient
           colors={["#2a2882", "#ff00ff"]}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
         <ShowSpotHeader 
           showBackButton={true}
@@ -1403,7 +1404,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
       
       
       {/* Header */}
-      <View style={styles.headerContainer}>
+      <View style={[styles.headerContainer, headerBoxStyle]}>
         <ShowSpotHeader 
           showBackButton={true}
           onBackPress={() => navigation.goBack()}
@@ -1423,6 +1424,8 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         <View style={styles.imageSection}>
           <ScrollView 
             horizontal 
+            contentInsetAdjustmentBehavior="never"
+            automaticallyAdjustContentInsets={false}
             pagingEnabled 
             showsHorizontalScrollIndicator={false}
             style={styles.imageScrollView}
@@ -1777,7 +1780,7 @@ const styles = StyleSheet.create({
   imageSection: {
     height: IMAGE_SECTION_HEIGHT,
     position: 'relative',
-    marginTop: 105,
+    marginTop: imageMarginTop(Platform.OS === 'ios' ? 44 : 0),
   },
   imageScrollView: {
     flex: 1,
@@ -2094,7 +2097,7 @@ const styles = StyleSheet.create({
     top: COLLAPSED_HEIGHT - 50,
     left: 0,
     right: 0,
-    bottom: 0, // Cover full screen when expanded
+    bottom: EXPANDED_TRANSLATE_Y, // reaches the screen bottom when open
     backgroundColor: "#fff",
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

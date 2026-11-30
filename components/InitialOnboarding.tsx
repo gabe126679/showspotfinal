@@ -359,7 +359,7 @@ const InitialOnboarding: React.FC = () => {
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
         <LinearGradient
           colors={['#0a0a0f', '#1a1035', '#0a0a0f']}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
       </View>
     );
@@ -523,7 +523,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   progressSegmentBg: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
     borderRadius: 2,
   },

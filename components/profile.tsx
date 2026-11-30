@@ -1287,7 +1287,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
     <View style={styles.container}>
       <LinearGradient
         colors={["rgba(255, 0, 255, 0.8)", "rgba(42, 40, 130, 0.8)"]}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
       />
       <StatusBar barStyle="light-content" backgroundColor="#2a2882" />
       
@@ -2361,29 +2361,25 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
           <View style={styles.actionButtons}>
             {activeProfile === 'spotter' ? (
               <>
-                <TouchableOpacity style={styles.actionButton}>
+                <TouchableOpacity style={styles.actionButton} onPress={() => handleProfileSwitch('artist')} activeOpacity={0.8}>
                   <LinearGradient
                     colors={["#ff00ff", "#2a2882"]}
                     style={styles.actionButtonGradient}
                   >
-                    <TouchableOpacity onPress={() => handleProfileSwitch('artist')}>
-                      <Text style={styles.actionButtonText}>
+                    <Text style={styles.actionButtonText}>
                         {isArtist ? 'Switch to Artist Profile' : 'Become an Artist'}
                       </Text>
-                    </TouchableOpacity>
                   </LinearGradient>
                 </TouchableOpacity>
                 
-                <TouchableOpacity style={styles.actionButton}>
+                <TouchableOpacity style={styles.actionButton} onPress={() => handleProfileSwitch('venue')} activeOpacity={0.8}>
                   <LinearGradient
                     colors={["#2a2882", "#ff00ff"]}
                     style={styles.actionButtonGradient}
                   >
-                    <TouchableOpacity onPress={() => handleProfileSwitch('venue')}>
-                      <Text style={styles.actionButtonText}>
+                    <Text style={styles.actionButtonText}>
                         {isVenue ? 'Switch to Venue Profile' : 'Become a Venue'}
                       </Text>
-                    </TouchableOpacity>
                   </LinearGradient>
                 </TouchableOpacity>
                 
@@ -2393,42 +2389,36 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
               </>
             ) : activeProfile === 'artist' ? (
               <>
-                <TouchableOpacity style={styles.actionButton}>
+                <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('ArtistPublicProfile', { artist_id: artistData?.artist_id })} activeOpacity={0.8}>
                   <LinearGradient
                     colors={["#32CD32", "#50C878"]}
                     style={styles.actionButtonGradient}
                   >
-                    <TouchableOpacity onPress={() => navigation.navigate('ArtistPublicProfile', { artist_id: artistData?.artist_id })}>
-                      <Text style={styles.actionButtonText}>
+                    <Text style={styles.actionButtonText}>
                         View Public Profile
                       </Text>
-                    </TouchableOpacity>
                   </LinearGradient>
                 </TouchableOpacity>
                 
-                <TouchableOpacity style={styles.actionButton}>
+                <TouchableOpacity style={styles.actionButton} onPress={() => handleProfileSwitch('spotter')} activeOpacity={0.8}>
                   <LinearGradient
                     colors={["#ff00ff", "#2a2882"]}
                     style={styles.actionButtonGradient}
                   >
-                    <TouchableOpacity onPress={() => handleProfileSwitch('spotter')}>
-                      <Text style={styles.actionButtonText}>
+                    <Text style={styles.actionButtonText}>
                         Switch to Spotter Profile
                       </Text>
-                    </TouchableOpacity>
                   </LinearGradient>
                 </TouchableOpacity>
                 
-                <TouchableOpacity style={styles.actionButton}>
+                <TouchableOpacity style={styles.actionButton} onPress={() => handleProfileSwitch('venue')} activeOpacity={0.8}>
                   <LinearGradient
                     colors={["#2a2882", "#ff00ff"]}
                     style={styles.actionButtonGradient}
                   >
-                    <TouchableOpacity onPress={() => handleProfileSwitch('venue')}>
-                      <Text style={styles.actionButtonText}>
+                    <Text style={styles.actionButtonText}>
                         {isVenue ? 'Switch to Venue Profile' : 'Become a Venue'}
                       </Text>
-                    </TouchableOpacity>
                   </LinearGradient>
                 </TouchableOpacity>
                 
@@ -2438,42 +2428,36 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
               </>
             ) : (
               <>
-                <TouchableOpacity style={styles.actionButton}>
+                <TouchableOpacity style={styles.actionButton} onPress={() => navigation.navigate('VenuePublicProfile', { venue_id: venueData?.venue_id })} activeOpacity={0.8}>
                   <LinearGradient
                     colors={["#87CEEB", "#4682B4"]}
                     style={styles.actionButtonGradient}
                   >
-                    <TouchableOpacity onPress={() => navigation.navigate('VenuePublicProfile', { venue_id: venueData?.venue_id })}>
-                      <Text style={styles.actionButtonText}>
+                    <Text style={styles.actionButtonText}>
                         View Public Profile
                       </Text>
-                    </TouchableOpacity>
                   </LinearGradient>
                 </TouchableOpacity>
                 
-                <TouchableOpacity style={styles.actionButton}>
+                <TouchableOpacity style={styles.actionButton} onPress={() => handleProfileSwitch('spotter')} activeOpacity={0.8}>
                   <LinearGradient
                     colors={["#FFD700", "#50C878"]}
                     style={styles.actionButtonGradient}
                   >
-                    <TouchableOpacity onPress={() => handleProfileSwitch('spotter')}>
-                      <Text style={styles.actionButtonText}>
+                    <Text style={styles.actionButtonText}>
                         Switch to Spotter Profile
                       </Text>
-                    </TouchableOpacity>
                   </LinearGradient>
                 </TouchableOpacity>
                 
-                <TouchableOpacity style={styles.actionButton}>
+                <TouchableOpacity style={styles.actionButton} onPress={() => handleProfileSwitch('artist')} activeOpacity={0.8}>
                   <LinearGradient
                     colors={["#50C878", "#FFD700"]}
                     style={styles.actionButtonGradient}
                   >
-                    <TouchableOpacity onPress={() => handleProfileSwitch('artist')}>
-                      <Text style={styles.actionButtonText}>
+                    <Text style={styles.actionButtonText}>
                         {isArtist ? 'Switch to Artist Profile' : 'Become an Artist'}
                       </Text>
-                    </TouchableOpacity>
                   </LinearGradient>
                 </TouchableOpacity>
                 
@@ -3121,31 +3105,31 @@ const styles = StyleSheet.create({
     gap: 15,
   },
   actionButton: {
-    marginBottom: 10,
+    marginBottom: 8,
   },
   actionButtonGradient: {
-    paddingVertical: 15,
+    paddingVertical: 11,
     paddingHorizontal: 20,
-    borderRadius: 12,
+    borderRadius: 24,
     alignItems: "center",
   },
   actionButtonText: {
-    fontSize: 18,
+    fontSize: 15,
     fontFamily: "Amiko-Regular",
     color: "#fff",
     fontWeight: "600",
   },
   signOutButton: {
-    paddingVertical: 15,
+    paddingVertical: 10,
     paddingHorizontal: 20,
-    borderRadius: 12,
-    borderWidth: 2,
+    borderRadius: 24,
+    borderWidth: 1.5,
     borderColor: "#ff00ff",
     alignItems: "center",
     marginTop: 10,
   },
   signOutText: {
-    fontSize: 18,
+    fontSize: 15,
     fontFamily: "Amiko-Regular",
     color: "#ff00ff",
     fontWeight: "600",

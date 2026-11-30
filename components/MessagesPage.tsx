@@ -471,7 +471,7 @@ const MessagesPage: React.FC = () => {
         <StatusBar barStyle="light-content" backgroundColor="#2a2882" />
         <LinearGradient
           colors={["#2a2882", "#ff00ff"]}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
         <ShowSpotHeader
           showBackButton={true}
@@ -489,7 +489,7 @@ const MessagesPage: React.FC = () => {
       <StatusBar barStyle="light-content" backgroundColor="#2a2882" />
       <LinearGradient
         colors={["#2a2882", "#ff00ff"]}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
       />
       
       {viewMode === 'conversations' ? (

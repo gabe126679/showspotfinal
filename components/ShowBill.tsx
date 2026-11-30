@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
+import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop } from '../utils/slidePanel';
 import {
   StyleSheet,
   View,
@@ -47,11 +48,11 @@ const GESTURE_AREA_HEIGHT = 95; // Our gesture area height
 const HEADER_HEIGHT = 85;
 const FOOTER_HEIGHT = 85;
 const HANDLE_HEIGHT = 30;
-const TAB_HEIGHT = 80;
+const TAB_HEIGHT = PANEL_ROW_HEIGHT;
 const COLLAPSED_HEIGHT = 265; // Moved up 50px per user request
-const COLLAPSED_TRANSLATE_Y = SCREEN_HEIGHT - COLLAPSED_HEIGHT - FOOTER_HEIGHT;
+// Closed/open positions and photo size come from the shared panel sizing (fits every iPhone)
+const { COLLAPSED_TRANSLATE_Y, EXPANDED_TRANSLATE_Y, IMAGE_SECTION_HEIGHT } = publicPanelMetrics(COLLAPSED_HEIGHT - 50);
 // Optimized height for iPhone 16 - focus on images as primary visual  
-const IMAGE_SECTION_HEIGHT = 610; // Matching other profiles exactly
 
 interface TabData {
   id: string;
@@ -207,7 +208,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
           const currentValue = COLLAPSED_TRANSLATE_Y;
           const newValue = currentValue + gestureState.dy;
           // Clamp between 0 (expanded) and COLLAPSED_TRANSLATE_Y (collapsed)
-          const constrainedValue = Math.max(0, Math.min(COLLAPSED_TRANSLATE_Y, newValue));
+          const constrainedValue = Math.max(EXPANDED_TRANSLATE_Y, Math.min(COLLAPSED_TRANSLATE_Y, newValue));
           panelTranslateY.setValue(constrainedValue);
         }
       },
@@ -238,7 +239,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
 
     Animated.parallel([
       Animated.spring(panelTranslateY, {
-        toValue: 0, // Fully expanded
+        toValue: EXPANDED_TRANSLATE_Y,
         useNativeDriver: true,
         tension: 120,
         friction: 8,
@@ -1028,7 +1029,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
       <SafeAreaView style={styles.container}>
         <LinearGradient
           colors={["#2a2882", "#ff00ff"]}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
         <ShowSpotHeader 
           showBackButton={true}
@@ -1054,7 +1055,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
       <SafeAreaView style={styles.container}>
         <LinearGradient
           colors={["#2a2882", "#ff00ff"]}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
         <ShowSpotHeader 
           showBackButton={true}
@@ -1219,10 +1220,10 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
       <StatusBar barStyle="light-content" backgroundColor="#2a2882" />
       
       {/* Header */}
-      <View style={styles.headerContainer}>
+      <View style={[styles.headerContainer, headerBoxStyle]}>
         <LinearGradient
           colors={["#2a2882", "#ff00ff"]}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
         <ShowSpotHeader 
           showBackButton={true}
@@ -1243,6 +1244,8 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
         <View style={styles.imageSection}>
           <ScrollView 
             horizontal 
+            contentInsetAdjustmentBehavior="never"
+            automaticallyAdjustContentInsets={false}
             pagingEnabled 
             showsHorizontalScrollIndicator={false}
             style={styles.imageScrollView}
@@ -1569,7 +1572,7 @@ const styles = StyleSheet.create({
   imageSection: {
     height: IMAGE_SECTION_HEIGHT,
     position: 'relative',
-    marginTop: 105,
+    marginTop: imageMarginTop(Platform.OS === 'ios' ? 44 : 0),
   },
   imageScrollView: {
     flex: 1,
@@ -1698,7 +1701,7 @@ const styles = StyleSheet.create({
     top: COLLAPSED_HEIGHT - 50, // Key: ties panel position to COLLAPSED_HEIGHT
     left: 0,
     right: 0,
-    bottom: 0,
+    bottom: EXPANDED_TRANSLATE_Y, // reaches the screen bottom when open
     backgroundColor: "#fff",
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,

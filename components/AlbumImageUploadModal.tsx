@@ -173,7 +173,7 @@ const AlbumImageUploadModal: React.FC<AlbumImageUploadModalProps> = ({
       <View style={styles.modalContainer}>
         <LinearGradient
           colors={['rgba(0, 0, 0, 0.8)', 'rgba(42, 40, 130, 0.9)']}
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
         />
         
         <View style={styles.modalContent}>

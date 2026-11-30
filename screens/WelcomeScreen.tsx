@@ -409,7 +409,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   decorativeContainer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     pointerEvents: "none",
     overflow: "hidden",
   },

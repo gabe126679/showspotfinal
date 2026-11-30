@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
   decorativeContainer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     pointerEvents: 'none',
   },
   decorativeCircle: {

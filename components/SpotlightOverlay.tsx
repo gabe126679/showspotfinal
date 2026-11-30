@@ -345,7 +345,7 @@ const SpotlightOverlay: React.FC<SpotlightOverlayProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 99999,
     elevation: 99999,
   },

@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.98 }],
   },
   selectedGradient: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     opacity: 0.15,
   },
   optionContent: {

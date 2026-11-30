@@ -216,6 +216,9 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
   // Shows data states
   const [activeShows, setActiveShows] = useState<any[]>([]);
   const [pendingShows, setPendingShows] = useState<any[]>([]);
+  // Accounts can be both an artist and a venue; only the profile on screen may fill the show lists
+  const activeProfileRef = useRef(activeProfile);
+  activeProfileRef.current = activeProfile;
   const [promotedShows, setPromotedShows] = useState<any[]>([]);
 
   // Purchased songs data
@@ -614,14 +617,20 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
       console.log('🎭 Found shows:', shows?.length || 0);
 
       if (shows) {
-        // Filter shows where this artist is a member
+        if (activeProfileRef.current !== 'artist') return;
+        // Bands this artist plays in, so band shows count too
+        const { data: myBands } = await supabase
+          .from('bands')
+          .select('band_id')
+          .contains('band_members', [artistId]);
+        const bandIds = new Set((myBands || []).map((b: any) => b.band_id));
+
+        // Filter shows where this artist (or one of their bands) is on the bill
         const artistShows = shows.filter(show => {
-          return show.show_members?.some((member: any) => {
-            if (member.show_member_type === 'artist') {
-              return member.show_member_id === artistId;
-            }
-            return false;
-          });
+          return show.show_members?.some((member: any) =>
+            (member.show_member_type === 'artist' && member.show_member_id === artistId) ||
+            (member.show_member_type === 'band' && bandIds.has(member.show_member_id))
+          );
         });
 
         // Separate by status
@@ -664,6 +673,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
       console.log('🏛️ Found shows for venue:', shows?.length || 0);
 
       if (shows) {
+        if (activeProfileRef.current !== 'venue') return;
         // Separate shows by status
         const active = shows.filter(show => show.show_status === 'active');
         const pending = shows.filter(show => show.show_status === 'pending');
@@ -805,6 +815,18 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
       fetchSongs();
     }
   }, [activeProfile, artistID]);
+
+  // Show the right shows for the profile on screen, and refresh them when coming back to it
+  // (e.g. after accepting a show in Notifications)
+  useFocusEffect(
+    useCallback(() => {
+      if (activeProfile === 'artist' && artistID) {
+        fetchArtistShows(artistID);
+      } else if (activeProfile === 'venue' && venueID) {
+        fetchVenueShows(venueID);
+      }
+    }, [activeProfile, artistID, venueID])
+  );
 
   // Auto-refresh purchased songs when returning to this screen
   useFocusEffect(
@@ -1831,10 +1853,14 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                               styles.showStatus,
                               { color: show.show_status === 'pending' ? '#ffc107' : '#6c757d' }
                             ]}>
-                              {show.show_status?.toUpperCase() || 'PENDING'}
+                              {show.show_status === 'pending' && !show.venue_decision
+                                ? 'WAITING ON VENUE'
+                                : show.show_status?.toUpperCase() || 'PENDING'}
                             </Text>
                             <Text style={styles.showLineup}>
-                              {show.show_members?.length || 0} performer(s)
+                              {show.venue_decision && show.show_status === 'pending'
+                                ? `${(show.show_members || []).filter((m: any) => m.show_member_decision === true).length} of ${show.show_members?.length || 0} acts confirmed`
+                                : `${show.show_members?.length || 0} performer(s)`}
                             </Text>
                           </View>
                         </TouchableOpacity>

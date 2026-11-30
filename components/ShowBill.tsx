@@ -99,6 +99,8 @@ interface PerformerData {
   type: 'artist' | 'band';
   is_headliner?: boolean;
   position?: string;
+  decision?: boolean;
+  declined?: boolean;
 }
 
 const SHOW_BILL_TABS: TabData[] = [
@@ -588,7 +590,9 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
               profile_image: artist.artist_profile_image,
               type: 'artist' as const,
               is_headliner: member.show_member_position === 'headliner',
-              position: member.show_member_position || `performer ${index + 1}`
+              position: member.show_member_position || `performer ${index + 1}`,
+              decision: member.show_member_decision === true,
+              declined: (member as any).show_member_declined === true,
             } : null;
           } else if (member.show_member_type === 'band') {
             const { data: band } = await supabase
@@ -603,7 +607,9 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
               profile_image: band.band_profile_picture,
               type: 'band' as const,
               is_headliner: member.show_member_position === 'headliner',
-              position: member.show_member_position || `performer ${index + 1}`
+              position: member.show_member_position || `performer ${index + 1}`,
+              decision: member.show_member_decision === true,
+              declined: (member as any).show_member_declined === true,
             } : null;
           }
           return null;
@@ -722,6 +728,14 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
                       <Text style={styles.performerType}>
                         {performer.is_headliner ? 'Headliner' : performer.type}
                       </Text>
+                      {showData?.show_status === 'pending' && showData?.venue_decision && (
+                        <Text style={{
+                          fontSize: 12, marginTop: 2,
+                          color: performer.decision ? '#28a745' : performer.declined ? '#dc3545' : '#b8860b',
+                        }}>
+                          {performer.decision ? '✓ Confirmed' : performer.declined ? "✕ Can't make it" : 'Waiting to confirm'}
+                        </Text>
+                      )}
                     </View>
                   </TouchableOpacity>
                 ))

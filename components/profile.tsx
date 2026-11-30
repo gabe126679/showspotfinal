@@ -69,7 +69,7 @@ const COLLAPSED_TRANSLATE_Y = SCREEN_HEIGHT - COLLAPSED_HEIGHT - FOOTER_HEIGHT;
 // Open panel stops just under the Artist/Spotter/Venue switcher instead of covering it
 const EXPANDED_TRANSLATE_Y = 30;
 // Photo fills the space between the switcher and the collapsed panel on any screen size
-const IMAGE_SECTION_HEIGHT = SCREEN_HEIGHT - 215;
+const IMAGE_SECTION_HEIGHT = SCREEN_HEIGHT - 250;
 
 type ProfileType = 'spotter' | 'artist' | 'venue';
 

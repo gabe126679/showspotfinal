@@ -389,7 +389,7 @@ const MessagesPage: React.FC = () => {
       }}
     >
       <Image
-        source={{ uri: item.otherEntityImage || 'https://via.placeholder.com/50' }}
+        source={{ uri: item.otherEntityImage || 'https://showspot.albanyfirst.org/icon.png' }}
         style={styles.conversationImage}
       />
       <View style={styles.conversationContent}>
@@ -425,7 +425,7 @@ const MessagesPage: React.FC = () => {
     ]}>
       {!item.isOwnMessage && (
         <Image
-          source={{ uri: item.senderImage || 'https://via.placeholder.com/30' }}
+          source={{ uri: item.senderImage || 'https://showspot.albanyfirst.org/icon.png' }}
           style={styles.messageAvatar}
         />
       )}
@@ -452,7 +452,7 @@ const MessagesPage: React.FC = () => {
       onPress={() => startNewConversation(item)}
     >
       <Image
-        source={{ uri: item.entityImage || 'https://via.placeholder.com/50' }}
+        source={{ uri: item.entityImage || 'https://showspot.albanyfirst.org/icon.png' }}
         style={styles.searchResultImage}
       />
       <View style={styles.searchResultContent}>

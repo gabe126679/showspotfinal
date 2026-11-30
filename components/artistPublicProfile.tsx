@@ -859,7 +859,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
     }
     
     // Final fallback
-    return 'https://via.placeholder.com/150';
+    return 'https://showspot.albanyfirst.org/icon.png';
   };
 
   // Toggle album expansion
@@ -1063,7 +1063,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                   >
                     <Image
                       source={{ 
-                        uri: show.venue_image || 'https://via.placeholder.com/50' 
+                        uri: show.venue_image || 'https://showspot.albanyfirst.org/icon.png' 
                       }}
                       style={styles.showImage}
                     />
@@ -1125,7 +1125,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                   >
                     <Image
                       source={{ 
-                        uri: show.venue_image || 'https://via.placeholder.com/50' 
+                        uri: show.venue_image || 'https://showspot.albanyfirst.org/icon.png' 
                       }}
                       style={styles.showImage}
                     />
@@ -1208,7 +1208,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                     onPress={() => navigation.navigate('BandPublicProfile', { band_id: band.band_id })}
                   >
                     <Image 
-                      source={{ uri: band.band_profile_picture || 'https://via.placeholder.com/60' }}
+                      source={{ uri: band.band_profile_picture || 'https://showspot.albanyfirst.org/icon.png' }}
                       style={styles.bandImage}
                     />
                     <View style={styles.bandInfo}>
@@ -1274,7 +1274,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                     <View style={styles.showImageContainer}>
                       <Image
                         source={{
-                          uri: show.venue_profile_image || 'https://via.placeholder.com/80x80'
+                          uri: show.venue_profile_image || 'https://showspot.albanyfirst.org/icon.png'
                         }}
                         style={styles.showVenueImage}
                       />

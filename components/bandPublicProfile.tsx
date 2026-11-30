@@ -898,7 +898,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
     }
     
     // Final fallback
-    return 'https://via.placeholder.com/150';
+    return 'https://showspot.albanyfirst.org/icon.png';
   };
 
   // Toggle album expansion
@@ -954,7 +954,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
               >
                 <Image
                   source={{ 
-                    uri: member.artist_profile_image || 'https://via.placeholder.com/50' 
+                    uri: member.artist_profile_image || 'https://showspot.albanyfirst.org/icon.png' 
                   }}
                   style={styles.memberImage}
                 />
@@ -1292,7 +1292,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
                     <View style={styles.showImageContainer}>
                       <Image
                         source={{
-                          uri: show.venue_profile_image || 'https://via.placeholder.com/80x80'
+                          uri: show.venue_profile_image || 'https://showspot.albanyfirst.org/icon.png'
                         }}
                         style={styles.showVenueImage}
                       />

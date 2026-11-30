@@ -2982,6 +2982,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   showWizardScrollContent: {
+    flexGrow: 1, // gradient fills the screen even when a step is short
     padding: spacing.lg,
     paddingBottom: 100,
   },

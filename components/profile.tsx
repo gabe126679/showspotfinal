@@ -594,7 +594,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
     }
     
     // Default placeholder
-    return 'https://via.placeholder.com/50';
+    return 'https://showspot.albanyfirst.org/icon.png';
   };
 
   // Fetch shows for artist profiles
@@ -1572,7 +1572,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                           onPress={() => navigation.navigate('BandPublicProfile', { band_id: band.band_id })}
                         >
                           <Image 
-                            source={{ uri: band.band_profile_picture || 'https://via.placeholder.com/60' }}
+                            source={{ uri: band.band_profile_picture || 'https://showspot.albanyfirst.org/icon.png' }}
                             style={styles.bandImage}
                           />
                           <View style={styles.bandInfo}>
@@ -1600,7 +1600,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                         >
                           <Image 
                             source={{ 
-                              uri: webShowOf(ticket)?.poster_url || ticket.shows.venues?.venue_profile_image || 'https://via.placeholder.com/50' 
+                              uri: webShowOf(ticket)?.poster_url || ticket.shows.venues?.venue_profile_image || 'https://showspot.albanyfirst.org/icon.png' 
                             }}
                             style={styles.showImage}
                           />
@@ -1708,7 +1708,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                         >
                           <Image 
                             source={{ 
-                              uri: getImageUrl(purchase.song_image) || 'https://via.placeholder.com/50' 
+                              uri: getImageUrl(purchase.song_image) || 'https://showspot.albanyfirst.org/icon.png' 
                             }}
                             style={styles.bandImage}
                           />

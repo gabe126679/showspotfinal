@@ -249,7 +249,7 @@ const Search = () => {
     >
       <Image
         source={{
-          uri: result.image || 'https://via.placeholder.com/60'
+          uri: result.image || 'https://showspot.albanyfirst.org/icon.png'
         }}
         style={styles.resultImage}
       />

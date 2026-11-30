@@ -1564,7 +1564,7 @@ const ShowCard = ({ show, hasVoted, onVote, onPress }) => {
   // Use show images from members and venue
   const displayImages = show.show_images && show.show_images.length > 0
     ? show.show_images
-    : ['https://via.placeholder.com/300x200/2a2882/ffffff?text=Show+Image'];
+    : ['https://showspot.albanyfirst.org/icon.png/2a2882/ffffff?text=Show+Image'];
 
   useEffect(() => {
     // Get vote count from the show_voters array length
@@ -1725,7 +1725,7 @@ const ArtistCard = ({ artist, userRating, onRate, onPress }) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const allImages = [artist.profile_image, ...(artist.secondary_images || [])].filter(Boolean);
-  const displayImages = allImages.length > 0 ? allImages : ['https://via.placeholder.com/300x200/2a2882/ffffff?text=No+Image'];
+  const displayImages = allImages.length > 0 ? allImages : ['https://showspot.albanyfirst.org/icon.png/2a2882/ffffff?text=No+Image'];
 
   useEffect(() => {
     const fetchAverageRating = async () => {

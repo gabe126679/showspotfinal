@@ -719,7 +719,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
                   >
                     <Image
                       source={{ 
-                        uri: performer.profile_image || 'https://via.placeholder.com/50' 
+                        uri: performer.profile_image || 'https://showspot.albanyfirst.org/icon.png' 
                       }}
                       style={styles.performerImage}
                     />
@@ -776,7 +776,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
             >
               <Image
                 source={{ 
-                  uri: currentVenueData?.venue_profile_image || 'https://via.placeholder.com/80' 
+                  uri: currentVenueData?.venue_profile_image || 'https://showspot.albanyfirst.org/icon.png' 
                 }}
                 style={styles.venueImage}
               />
@@ -1165,7 +1165,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
           }}
         >
           <Image
-            source={{ uri: artistData?.image || 'https://via.placeholder.com/50' }}
+            source={{ uri: artistData?.image || 'https://showspot.albanyfirst.org/icon.png' }}
             style={styles.backlineImage}
           />
           <View style={styles.backlineInfo}>

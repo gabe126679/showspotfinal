@@ -59,7 +59,7 @@ const AlbumCreationModal: React.FC<AlbumCreationModalProps> = ({
   }, [searchQuery, songs]);
 
   const getImageUrl = (imagePath: string): string => {
-    if (!imagePath) return 'https://via.placeholder.com/50';
+    if (!imagePath) return 'https://showspot.albanyfirst.org/icon.png';
     
     if (imagePath.startsWith('http')) {
       return imagePath;

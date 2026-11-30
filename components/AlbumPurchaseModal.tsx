@@ -61,7 +61,7 @@ const AlbumPurchaseModal: React.FC<AlbumPurchaseModalProps> = ({
   }
 
   const getImageUrl = (imagePath: string): string => {
-    if (!imagePath) return 'https://via.placeholder.com/300';
+    if (!imagePath) return 'https://showspot.albanyfirst.org/icon.png';
     
     if (imagePath.startsWith('http')) {
       return imagePath;

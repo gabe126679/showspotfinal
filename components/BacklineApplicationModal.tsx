@@ -168,8 +168,8 @@ const BacklineApplicationModal: React.FC<BacklineApplicationModalProps> = ({
       <Image
         source={{
           uri: type === 'solo' 
-            ? 'https://via.placeholder.com/60'
-            : item.band_profile_picture || 'https://via.placeholder.com/60'
+            ? 'https://showspot.albanyfirst.org/icon.png'
+            : item.band_profile_picture || 'https://showspot.albanyfirst.org/icon.png'
         }}
         style={styles.optionImage}
       />

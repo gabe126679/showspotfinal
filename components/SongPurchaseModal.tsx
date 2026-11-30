@@ -226,7 +226,7 @@ const SongPurchaseModal: React.FC<SongPurchaseModalProps> = ({
             {/* Song Info */}
             <View style={styles.songInfo}>
               <Image
-                source={{ uri: songData.song_image || 'https://via.placeholder.com/100' }}
+                source={{ uri: songData.song_image || 'https://showspot.albanyfirst.org/icon.png' }}
                 style={styles.songImage}
               />
               <View style={styles.songDetails}>

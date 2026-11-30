@@ -45,6 +45,9 @@ interface NotificationsPageProps {
 const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  // Venue's archived show requests (and how many upvotes each has)
+  const [showArchived, setShowArchived] = useState(false);
+  const [archiveVotes, setArchiveVotes] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -562,34 +565,28 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
     }
   };
 
-  // Handle venue show invitation reject
-  const handleVenueShowInvitationReject = async (notification: Notification) => {
-    try {
-      Alert.alert(
-        'Reject Invitation',
-        'Are you sure you want to reject hosting this show?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Reject',
-            style: 'destructive',
-            onPress: async () => {
-              // Mark notification as handled
-              await supabase
-                .from('notifications')
-                .update({ action_required: false, is_read: true })
-                .eq('notification_id', notification.notification_id);
-
-              Alert.alert('Success', 'You have declined to host this show');
-              fetchNotifications();
-            },
+  // Venues don't reject promoted shows; they archive them quietly and can accept later.
+  const handleVenueShowInvitationReject = (notification: Notification) => {
+    const showId = notification.notification_data?.show_id;
+    if (!showId) return;
+    Alert.alert(
+      'Archive this show?',
+      "Nobody is notified. You can find it under Archived and accept it later, for example if it gets a lot of upvotes.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Archive',
+          onPress: async () => {
+            const { error } = await supabase.rpc('venue_archive_show', { p_show_id: showId });
+            if (error) {
+              Alert.alert('Error', error.message);
+              return;
+            }
+            fetchNotifications();
           },
-        ]
-      );
-    } catch (error) {
-      console.error('Error rejecting venue invitation:', error);
-      Alert.alert('Error', 'Could not reject invitation');
-    }
+        },
+      ]
+    );
   };
 
   // Delete notification function
@@ -904,6 +901,21 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
   };
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
+  const isArchivedInvite = (n: Notification) =>
+    n.notification_type === 'venue_show_invitation' && n.notification_data?.archived === true;
+  const archivedInvites = notifications.filter(isArchivedInvite);
+  const visibleNotifications = showArchived ? archivedInvites : notifications.filter(n => !isArchivedInvite(n));
+
+  // Upvote counts for archived shows, so the venue can see which ones fans want
+  useEffect(() => {
+    const ids = archivedInvites.map(n => n.notification_data?.show_id).filter(Boolean);
+    if (!showArchived || ids.length === 0) return;
+    supabase.from('shows').select('show_id, show_voters').in('show_id', ids).then(({ data }) => {
+      const counts: Record<string, number> = {};
+      (data || []).forEach((r: any) => { counts[r.show_id] = Array.isArray(r.show_voters) ? r.show_voters.length : 0; });
+      setArchiveVotes(counts);
+    });
+  }, [showArchived, notifications]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -948,7 +960,17 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
               />
             }
           >
-            {notifications.length === 0 ? (
+            {archivedInvites.length > 0 && (
+              <TouchableOpacity
+                onPress={() => setShowArchived(!showArchived)}
+                style={{ paddingVertical: 12, paddingHorizontal: 16 }}
+              >
+                <Text style={{ color: '#2a2882', fontWeight: '700' }}>
+                  {showArchived ? '← Back to notifications' : `Archived shows (${archivedInvites.length})`}
+                </Text>
+              </TouchableOpacity>
+            )}
+            {visibleNotifications.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Text style={styles.emptyTitle}>No notifications yet</Text>
                 <Text style={styles.emptyMessage}>
@@ -956,7 +978,7 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
                 </Text>
               </View>
             ) : (
-              notifications.map((notification) => (
+              visibleNotifications.map((notification) => (
                 <TouchableOpacity
                   key={notification.notification_id}
                   style={[
@@ -1117,21 +1139,30 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
                   )}
 
                   {/* Venue Show Invitation */}
-                  {notification.notification_type === 'venue_show_invitation' && notification.action_required && (
-                    <View style={styles.actionButtons}>
-                      <TouchableOpacity
-                        style={styles.acceptButton}
-                        onPress={() => handleVenueShowInvitationAccept(notification)}
-                      >
-                        <Text style={styles.acceptButtonText}>Host Show</Text>
-                      </TouchableOpacity>
-                      
-                      <TouchableOpacity
-                        style={styles.rejectButton}
-                        onPress={() => handleVenueShowInvitationReject(notification)}
-                      >
-                        <Text style={styles.rejectButtonText}>Decline</Text>
-                      </TouchableOpacity>
+                  {notification.notification_type === 'venue_show_invitation' && (notification.action_required || isArchivedInvite(notification)) && (
+                    <View>
+                      {isArchivedInvite(notification) && (
+                        <Text style={{ color: '#666', marginTop: 6 }}>
+                          Archived · {archiveVotes[notification.notification_data?.show_id] ?? 0} upvotes
+                        </Text>
+                      )}
+                      <View style={styles.actionButtons}>
+                        <TouchableOpacity
+                          style={styles.acceptButton}
+                          onPress={() => handleVenueShowInvitationAccept(notification)}
+                        >
+                          <Text style={styles.acceptButtonText}>Host Show</Text>
+                        </TouchableOpacity>
+
+                        {!isArchivedInvite(notification) && (
+                          <TouchableOpacity
+                            style={styles.rejectButton}
+                            onPress={() => handleVenueShowInvitationReject(notification)}
+                          >
+                            <Text style={styles.rejectButtonText}>Archive</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
                     </View>
                   )}
 

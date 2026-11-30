@@ -322,6 +322,23 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     };
   }, []);
 
+  // Signing out stops the music and clears what was playing, from any screen
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        playerRef.current?.stop();
+        currentUrlRef.current = '';
+        setIsPlaying(false);
+        setCurrentSong(null);
+        setPlaylistQueue([]);
+        setCurrentIndex(0);
+        setProgress(0);
+        setDuration(0);
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
   // Helper function to get proper audio URL
   const getAudioUrl = async (filePath: string): Promise<string> => {
     try {

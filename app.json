@@ -2,7 +2,7 @@
   "expo": {
     "name": "ShowSpot",
     "slug": "showspot",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "scheme": "showspot",
     "orientation": "portrait",
     "icon": "./assets/showspoticon.png",
@@ -74,7 +74,11 @@
     },
     "plugins": [
       "expo-router",
-      "expo-audio"
+      "expo-audio",
+      "@react-native-community/datetimepicker",
+      "expo-status-bar",
+      "expo-video",
+      "expo-web-browser"
     ],
     "extra": {
       "router": {},

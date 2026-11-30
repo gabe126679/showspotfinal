@@ -21,7 +21,7 @@ const imageUrl = (path?: string | null) => {
 };
 
 export default function MediaLibrary({ title }: { title?: string }) {
-  const { playSong, currentSong } = useMusicPlayer();
+  const { playSong, currentSong, isLoading } = useMusicPlayer();
   const [shelf, setShelf] = useState<Shelf>('song');
   const [items, setItems] = useState<Song[]>([]);
   const [loading, setLoading] = useState(false);
@@ -109,7 +109,11 @@ export default function MediaLibrary({ title }: { title?: string }) {
                   {item.created_at ? ` · ${new Date(item.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}
                 </Text>
               </View>
-              <Text style={styles.play}>{playing ? '♪' : '▶'}</Text>
+              {playing && isLoading ? (
+                <ActivityIndicator color={colors.primary.magenta} style={{ paddingHorizontal: spacing.sm }} />
+              ) : (
+                <Text style={styles.play}>{playing ? '♪' : '▶'}</Text>
+              )}
             </TouchableOpacity>
           );
         })

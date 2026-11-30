@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, createContext, useContext } from "react";
 import {
+  ActivityIndicator,
   View,
   Text,
   StyleSheet,
@@ -57,6 +58,8 @@ export interface Song {
 interface MusicPlayerContextType {
   currentSong: Song | null;
   isPlaying: boolean;
+  /** A song was tapped and is still loading */
+  isLoading: boolean;
   isShuffleOn: boolean;
   isRepeatOn: boolean;
   playlistQueue: Song[];
@@ -192,6 +195,10 @@ class NativeAudioPlayer {
   constructor() {
     this.player = createAudioPlayer(null, { updateInterval: 500 });
     this.subscription = this.player.addListener('playbackStatusUpdate', (status: AudioStatus) => {
+      if (this.pendingPlay && status.isLoaded) {
+        if (status.playing) this.pendingPlay = false;
+        else this.player?.play();
+      }
       if (this.onProgress) {
         this.onProgress(status.currentTime, status.duration);
       }
@@ -214,10 +221,14 @@ class NativeAudioPlayer {
     this.onStateChange = onStateChange;
   }
 
+  // Set when a song was asked to play but hadn't loaded yet; the status listener starts it once ready.
+  private pendingPlay = false;
+
   async loadAndPlay(url: string): Promise<void> {
     if (!this.player) return;
+    this.pendingPlay = true;
     this.player.replace({ uri: url });
-    this.player.play();
+    this.player.play(); // may be ignored while loading; the listener retries
   }
 
   async play(): Promise<void> {
@@ -229,6 +240,7 @@ class NativeAudioPlayer {
   }
 
   stop(): void {
+    this.pendingPlay = false;
     if (this.player) {
       this.player.pause();
       this.player.seekTo(0);
@@ -263,6 +275,9 @@ type PlaybackEngine = WebAudioPlayer | NativeAudioPlayer;
 export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentSong, setCurrentSong] = useState<Song | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  // True from tapping a song until it actually starts (so people see it's working)
+  const [isLoading, setIsLoading] = useState(false);
+  const loadingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isShuffleOn, setIsShuffleOn] = useState(false);
   const [isRepeatOn, setIsRepeatOn] = useState(false);
   const [playlistQueue, setPlaylistQueue] = useState<Song[]>([]);
@@ -311,6 +326,7 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       },
       (playing) => {
         setIsPlaying(playing);
+        if (playing) setIsLoading(false);
       }
     );
 
@@ -326,6 +342,7 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
+        setIsLoading(false);
         playerRef.current?.stop();
         currentUrlRef.current = '';
         setIsPlaying(false);
@@ -402,6 +419,15 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     try {
       console.log('Playing song:', song.song_title);
       isTransitioningRef.current = true;
+      setIsLoading(true);
+      if (loadingTimeoutRef.current) clearTimeout(loadingTimeoutRef.current);
+      loadingTimeoutRef.current = setTimeout(() => {
+        // Still nothing after 30s: stop the spinner and say so instead of looking stuck
+        setIsLoading(current => {
+          if (current) ToastManager.error('This song is taking too long to load. Check your connection and try again.');
+          return false;
+        });
+      }, 30000);
       
       // Stop current playback
       if (playerRef.current) {
@@ -431,6 +457,7 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     } catch (error) {
       console.error('Error playing song:', error);
+      setIsLoading(false);
       ToastManager.error('Could not play this song. Please try again.');
       isTransitioningRef.current = false;
     }
@@ -489,6 +516,7 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const contextValue: MusicPlayerContextType = {
     currentSong,
     isPlaying,
+    isLoading,
     isShuffleOn,
     isRepeatOn,
     playlistQueue,
@@ -524,6 +552,7 @@ const Player = () => {
   const {
     currentSong,
     isPlaying,
+    isLoading,
     isShuffleOn,
     isRepeatOn,
     pauseSong,
@@ -889,7 +918,7 @@ const Player = () => {
             </View>
           </View>
           <View style={styles.timeContainer}>
-            <Text style={styles.timeText}>{formatTime(progress)}</Text>
+            <Text style={styles.timeText}>{isLoading ? 'Loading…' : formatTime(progress)}</Text>
             <Text style={styles.timeText}>{formatTime(duration)}</Text>
           </View>
         </View>
@@ -935,7 +964,9 @@ const Player = () => {
               styles.playButtonOuter,
               { transform: [{ scale: playButtonScale }] }
             ]}>
-              {isPlaying ? (
+              {isLoading ? (
+                <ActivityIndicator color="#fff" size="large" />
+              ) : isPlaying ? (
                 <View style={styles.pauseIcon}>
                   <View style={styles.pauseBar} />
                   <View style={styles.pauseBar} />

@@ -13,6 +13,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../lib/supabase';
+import { uploadLocalFile } from '../utils/uploadFile';
 import { albumService } from '../services/albumService';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -99,30 +100,13 @@ const AlbumImageUploadModal: React.FC<AlbumImageUploadModalProps> = ({
     try {
       setLoading(true);
 
-      // Create form data
-      const formData = new FormData();
       
       // Get file extension
       const fileExtension = selectedImage.split('.').pop() || 'jpg';
       const fileName = `album_${albumId}_${Date.now()}.${fileExtension}`;
 
-      formData.append('file', {
-        uri: selectedImage,
-        type: `image/${fileExtension}`,
-        name: fileName,
-      } as any);
-
-      // Upload to Supabase storage
-      const { data, error } = await supabase.storage
-        .from('song-images') // Using same bucket as song images
-        .upload(fileName, formData, {
-          cacheControl: '3600',
-          upsert: false,
-        });
-
-      if (error) {
-        throw error;
-      }
+      // Upload the image's real bytes (same bucket as song images)
+      await uploadLocalFile('song-images', fileName, selectedImage, `image/${fileExtension}`);
 
       // Get public URL
       const { data: publicUrlData } = supabase.storage

@@ -13,6 +13,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
+import { uploadLocalFile } from '../utils/uploadFile';
 import { v4 as uuidv4 } from 'uuid';
 
 const MAX_IMAGES = 6;
@@ -73,76 +74,20 @@ export default function ArtistPicture({ navigation }) {
     const filePath = `${userId}/${imageData.fileName}`;
 
     try {
-      // Method 1: Try FormData first (works with most Supabase setups)
-      try {
-        const formData = new FormData();
-        formData.append('file', {
-          uri: imageData.uri,
-          type: imageData.type,
-          name: imageData.fileName,
-        } as any);
+      // Upload the photo's real bytes (RN 0.88 rejects FormData bodies, and the old
+      // base64 fallback stored the photo as text, which broke the image)
+      await uploadLocalFile('artist-secondary-images', filePath, imageData.uri, imageData.type, { upsert: true });
 
-        const { error: uploadError } = await supabase
-          .storage
-          .from('artist-secondary-images')
-          .upload(filePath, formData, {
-            contentType: imageData.type,
-            upsert: true,
-          });
+      const { data: publicUrlData } = supabase
+        .storage
+        .from('artist-secondary-images')
+        .getPublicUrl(filePath);
 
-        if (!uploadError) {
-          // FormData worked, get public URL
-          const { data: publicUrlData } = supabase
-            .storage
-            .from('artist-secondary-images')
-            .getPublicUrl(filePath);
-
-          const publicUrl = publicUrlData?.publicUrl;
-          if (!publicUrl) {
-            throw new Error(`Failed to get public URL for ${imageData.fileName}`);
-          }
-
-          return publicUrl;
-        }
-        
-        // If FormData failed, try base64 method
-        throw uploadError;
-        
-      } catch (formDataError) {
-        console.log('FormData method failed, trying base64 method for:', imageData.fileName);
-        
-        // Method 2: Use base64 string directly
-        const base64 = await FileSystem.readAsStringAsync(imageData.uri, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-
-        // Upload base64 data directly
-        const { error: uploadError } = await supabase
-          .storage
-          .from('artist-secondary-images')
-          .upload(filePath, base64, {
-            contentType: imageData.type,
-            upsert: true,
-          });
-
-        if (uploadError) {
-          console.error('Base64 upload error for', imageData.fileName, ':', uploadError);
-          throw uploadError;
-        }
-
-        // Get public URL
-        const { data: publicUrlData } = supabase
-          .storage
-          .from('artist-secondary-images')
-          .getPublicUrl(filePath);
-
-        const publicUrl = publicUrlData?.publicUrl;
-        if (!publicUrl) {
-          throw new Error(`Failed to get public URL for ${imageData.fileName}`);
-        }
-
-        return publicUrl;
+      const publicUrl = publicUrlData?.publicUrl;
+      if (!publicUrl) {
+        throw new Error(`Failed to get public URL for ${imageData.fileName}`);
       }
+      return publicUrl;
     } catch (error) {
       console.error('Error uploading image:', imageData.fileName, error);
       throw error;

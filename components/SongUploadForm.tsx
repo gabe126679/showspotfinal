@@ -18,6 +18,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { supabase } from "../lib/supabase";
 import { notificationService } from '../services/notificationService';
+import { uploadLocalFile } from '../utils/uploadFile';
 
 interface SongUploadFormProps {
   visible: boolean;
@@ -271,22 +272,8 @@ const SongUploadForm: React.FC<SongUploadFormProps> = ({
         contentType = 'image/jpeg';
       }
 
-      // Use the Supabase client's upload method with the file object
-      const { data, error } = await supabase.storage
-        .from(bucket)
-        .upload(filePath, fileObject as any, {
-          cacheControl: '3600',
-          upsert: false,
-          contentType: contentType,
-        });
-
-      if (error) {
-        console.error('Supabase upload error:', error);
-        throw error;
-      }
-
-      console.log('Upload successful:', data);
-      return data.path;
+      // Upload the file's real bytes (RN 0.88 rejects the old {uri, name, type} object)
+      return await uploadLocalFile(bucket, filePath, fileObject.uri, contentType);
       
     } catch (error) {
       console.error("File upload failed:", error);

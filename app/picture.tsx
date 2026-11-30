@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
+import { uploadLocalFile } from '../utils/uploadFile';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../App';
 
@@ -96,21 +97,9 @@ export default function Picture({ navigation, route }: Props) {
 
       // Build multipart form data so Supabase Storage receives real binary
       // content with the correct MIME type, not a JSON body.
-      const formData = new FormData();
-      formData.append('file', {
-        uri: image.uri,
-        type: image.mimeType,
-        name: fileName,
-      } as any);
-
-      const { error: uploadError } = await supabase.storage
-        .from('spotter-profile-pictures')
-        .upload(filePath, formData, {
-          contentType: image.mimeType,
-          upsert: true,
-        });
-
-      if (uploadError) {
+      try {
+        await uploadLocalFile('spotter-profile-pictures', filePath, image.uri, image.mimeType, { upsert: true });
+      } catch (uploadError) {
         console.error('Profile picture upload error:', uploadError);
         return false;
       }

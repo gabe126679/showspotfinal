@@ -838,6 +838,11 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
           {song.song_status === 'pending' && (
             <Text style={styles.pendingLabel}>PENDING APPROVAL</Text>
           )}
+          {song.created_at ? (
+            <Text style={{ fontSize: 11, color: '#888', marginTop: 2 }}>
+              {new Date(song.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+            </Text>
+          ) : null}
         </View>
         <View style={styles.songPriceSection}>
           <Text style={styles.songPrice}>${song.song_price}</Text>

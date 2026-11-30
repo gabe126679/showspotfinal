@@ -106,6 +106,7 @@ export default function MediaLibrary({ title }: { title?: string }) {
                 <Text style={styles.rowTitle} numberOfLines={1}>{item.song_title}</Text>
                 <Text style={styles.rowSub} numberOfLines={1}>
                   {item.band_name || item.artist_name || 'ShowSpot artist'} · {price}
+                  {item.created_at ? ` · ${new Date(item.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}
                 </Text>
               </View>
               <Text style={styles.play}>{playing ? '♪' : '▶'}</Text>

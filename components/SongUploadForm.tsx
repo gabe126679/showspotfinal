@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   StyleSheet,
   View,
@@ -41,10 +41,25 @@ const SongUploadForm: React.FC<SongUploadFormProps> = ({
   visible,
   onClose,
   artistData,
-  bandData,
-  bandId,
+  bandData: bandDataProp,
+  bandId: bandIdProp,
   kind = 'song',
 }) => {
+  // An artist uploading from the Create tab or their profile can post to one of their bands.
+  // Only bands they're a confirmed member of on ShowSpot are offered.
+  const [myBands, setMyBands] = useState<any[]>([]);
+  const [chosenBand, setChosenBand] = useState<any | null>(null);
+  useEffect(() => {
+    if (!visible || bandIdProp || !artistData?.artist_id) { setMyBands([]); return; }
+    supabase
+      .from('bands')
+      .select('band_id, band_name, band_members, band_profile_picture')
+      .contains('band_members', [artistData.artist_id])
+      .then(({ data }) => setMyBands(data || []));
+  }, [visible, bandIdProp, artistData?.artist_id]);
+  const bandData = bandDataProp ?? chosenBand ?? undefined;
+  const bandId = bandIdProp ?? chosenBand?.band_id ?? undefined;
+
   const noun = kind === 'sample' ? 'Sample' : 'Song';
   const [songTitle, setSongTitle] = useState("");
   const [songPrice, setSongPrice] = useState("");
@@ -337,18 +352,12 @@ const SongUploadForm: React.FC<SongUploadFormProps> = ({
 
       // Handle band vs artist uploads differently
       if (bandId && bandData) {
-        // Band upload - requires consensus
+        // Band upload. Veto is off by default, so one member can post for the band and it goes live now.
         songData.song_type = 'band';
         songData.band_id = bandId;
-        songData.song_approved = false; // Requires approval
-        songData.song_status = 'pending'; // Keep pending until all approve
-        
-        // Create consensus array for all band members
-        const consensus = bandData.band_members.map((memberId: string) => ({
-          member: memberId,
-          accepted: memberId === uploaderArtistId // Uploader auto-approves
-        }));
-        songData.song_consensus = consensus;
+        songData.song_approved = true;
+        songData.song_status = 'active';
+        songData.song_consensus = true;
       } else {
         // Artist upload - no consensus needed
         songData.song_type = 'artist';
@@ -368,42 +377,10 @@ const SongUploadForm: React.FC<SongUploadFormProps> = ({
         throw dbError;
       }
 
-      // Send notifications for band songs
-      if (bandId && bandData && insertedSong) {
-        try {
-          // Get uploader's artist name
-          const { data: uploaderArtist } = await supabase
-            .from('artists') 
-            .select('artist_name')
-            .eq('artist_id', uploaderArtistId)
-            .single();
-
-          const uploaderName = uploaderArtist?.artist_name || 'A band member';
-
-          // Send song request notifications to all other band members
-          await notificationService.sendSongRequestNotifications(
-            uploaderArtistId,
-            uploaderName,
-            insertedSong.song_id,
-            songTitle.trim(),
-            bandId,
-            bandData.band_name,
-            bandData.band_members,
-            songFilePath,
-            songImagePath
-          );
-
-          console.log('✅ Song request notifications sent successfully');
-        } catch (notificationError) {
-          console.error('Failed to send notifications:', notificationError);
-          // Don't fail the upload if notifications fail
-        }
-      }
-
       Alert.alert(
         "Success", 
         bandId 
-          ? `${noun} uploaded! Other band members will be notified to approve it.`
+          ? `${noun} posted to ${bandData?.band_name || 'your band'}!`
           : `${noun} uploaded!`,
         [
           {
@@ -429,6 +406,7 @@ const SongUploadForm: React.FC<SongUploadFormProps> = ({
     setSongFile(null);
     setSongImage(null);
     setShowPriceSuggestions(false);
+    setChosenBand(null);
   };
 
   const handleClose = () => {
@@ -471,6 +449,30 @@ const SongUploadForm: React.FC<SongUploadFormProps> = ({
               placeholderTextColor="#999"
             />
           </View>
+
+          {/* Post as: me or one of my bands */}
+          {!bandIdProp && myBands.length > 0 && (
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Post as</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {[{ band_id: null, band_name: artistData?.artist_name || 'Me' }, ...myBands].map((b: any) => {
+                  const on = (chosenBand?.band_id ?? null) === b.band_id;
+                  return (
+                    <TouchableOpacity
+                      key={b.band_id ?? 'me'}
+                      onPress={() => setChosenBand(b.band_id ? b : null)}
+                      style={{
+                        paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20,
+                        backgroundColor: on ? '#ff00ff' : '#f1f1f1',
+                      }}
+                    >
+                      <Text style={{ color: on ? '#fff' : '#333', fontWeight: '600' }}>{b.band_name}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
 
           {/* Song Price */}
           <View style={styles.inputGroup}>

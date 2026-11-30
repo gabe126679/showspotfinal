@@ -809,6 +809,11 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         <Text style={styles.songTitle} numberOfLines={1}>
           {song.song_title}
         </Text>
+        {song.created_at ? (
+          <Text style={{ fontSize: 11, color: '#888', marginTop: 2 }}>
+            {new Date(song.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+          </Text>
+        ) : null}
         <View style={styles.songPriceSection}>
           <Text style={styles.songPrice}>${song.song_price}</Text>
           <TouchableOpacity

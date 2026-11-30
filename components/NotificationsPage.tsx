@@ -197,121 +197,46 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
   };
 
   // Handle artist show invitation acceptance
-  const handleArtistShowInvitationAccept = async (notification: Notification) => {
+  // Acts answer a venue-confirmed show in one server call. One band member answers for the band.
+  // The show goes live when every act has accepted.
+  const respondToShowInvite = async (notification: Notification, accept: boolean) => {
+    const showId = notification.notification_data?.show_id;
+    if (!showId) {
+      Alert.alert('Error', 'Invalid show invitation');
+      return;
+    }
+    setLoading(true);
     try {
-      if (!notification.notification_data?.show_id) {
-        Alert.alert('Error', 'Invalid show invitation');
-        return;
-      }
-
-      setLoading(true);
-
-      // Get the show data
-      const { data: showData, error: showError } = await supabase
-        .from('shows')
-        .select('*')
-        .eq('show_id', notification.notification_data.show_id)
-        .single();
-
-      if (showError || !showData) {
-        Alert.alert('Error', 'Could not find show information');
-        return;
-      }
-
-      // Update show_members to accept
-      const updatedMembers = showData.show_members.map((member: any) => {
-        if (member.show_member_id === notification.notification_recipient && member.show_member_type === 'artist') {
-          return { ...member, show_member_decision: true };
-        }
-        return member;
-      });
-
-      // Update the show
-      const { error: updateError } = await supabase
-        .from('shows')
-        .update({ show_members: updatedMembers })
-        .eq('show_id', notification.notification_data.show_id);
-
-      if (updateError) {
-        Alert.alert('Error', 'Could not update show status');
-        return;
-      }
-
-      // Mark notification as handled
-      await supabase
-        .from('notifications')
-        .update({ action_required: false, is_read: true })
-        .eq('notification_id', notification.notification_id);
-
-      // Get accepting artist's info
-      const { data: artistData } = await supabase
-        .from('artists')
-        .select('artist_name')
-        .eq('artist_id', notification.notification_recipient)
-        .single();
-
-      const artistName = artistData?.artist_name || 'Artist';
-
-      // Send acceptance notification to promoter
-      if (showData.show_promoter !== notification.notification_recipient) {
-        await notificationService.createArtistShowAcceptanceNotification(
-          notification.notification_recipient,
-          artistName,
-          showData.show_promoter,
-          notification.notification_data.show_id,
-          {
-            venue_name: notification.notification_data.venue_name,
-            preferred_date: notification.notification_data.preferred_date,
-            preferred_time: notification.notification_data.preferred_time
-          }
-        );
-      }
-
-      // Check if show should be activated
-      const activationResult = await notificationService.checkAndActivateShow(notification.notification_data.show_id);
-      if (activationResult.activated) {
-        Alert.alert('Success', 'You have accepted the show invitation! The show is now ACTIVE!');
-      } else {
-        Alert.alert('Success', 'You have accepted the show invitation!');
-      }
+      const { data, error } = await supabase.rpc('respond_show_invite', { p_show_id: showId, p_accept: accept });
+      if (error) throw error;
+      Alert.alert(
+        data === 'active' ? 'Show is live!' : accept ? "You're confirmed" : 'Declined',
+        data === 'active'
+          ? 'Everyone confirmed. The show is now live.'
+          : accept
+            ? "You've agreed to play this show. It goes live once every act confirms."
+            : "The promoter will be told you can't make it."
+      );
       fetchNotifications();
-    } catch (error) {
-      console.error('Error accepting show invitation:', error);
-      Alert.alert('Error', 'Could not accept invitation');
+    } catch (error: any) {
+      console.error('Error responding to show invitation:', error);
+      Alert.alert('Error', error?.message || 'Could not update the invitation');
     } finally {
       setLoading(false);
     }
   };
 
-  // Handle artist show invitation rejection
-  const handleArtistShowInvitationReject = async (notification: Notification) => {
-    try {
-      Alert.alert(
-        'Reject Invitation',
-        'Are you sure you want to reject this show invitation?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Reject',
-            style: 'destructive',
-            onPress: async () => {
-              // Mark notification as handled
-              await supabase
-                .from('notifications')
-                .update({ action_required: false, is_read: true })
-                .eq('notification_id', notification.notification_id);
-              
-              Alert.alert('Success', 'Show invitation declined');
-              fetchNotifications();
-            }
-          }
-        ]
-      );
-    } catch (error) {
-      console.error('Error rejecting show invitation:', error);
-      Alert.alert('Error', 'Could not reject invitation');
-    }
+  const confirmDeclineShow = (notification: Notification) => {
+    Alert.alert("Can't make it?", 'The promoter will be told so they can find another act.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Decline', style: 'destructive', onPress: () => respondToShowInvite(notification, false) },
+    ]);
   };
+
+  const handleArtistShowInvitationAccept = (notification: Notification) => respondToShowInvite(notification, true);
+
+  // Handle artist show invitation rejection
+  const handleArtistShowInvitationReject = (notification: Notification) => confirmDeclineShow(notification);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -333,6 +258,7 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
       return `${diffInDays}d ago`;
     }
   };
+
 
   // Accept/decline is one server call: it updates the band, clears the request and tells the band creator.
   const respondToBandInvite = async (notification: Notification, accept: boolean) => {
@@ -603,201 +529,10 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
 
 
   // Handle band member show invitation accept
-  const handleBandMemberShowInvitationAccept = async (notification: Notification) => {
-    try {
-      if (!notification.notification_data?.show_id) {
-        Alert.alert('Error', 'Invalid show invitation');
-        return;
-      }
+  const handleBandMemberShowInvitationAccept = (notification: Notification) => respondToShowInvite(notification, true);
 
-      setLoading(true);
+  const handleBandMemberShowInvitationReject = (notification: Notification) => confirmDeclineShow(notification);
 
-      // Get the show data
-      const { data: showData, error: showError } = await supabase
-        .from('shows')
-        .select('*')
-        .eq('show_id', notification.notification_data.show_id)
-        .single();
-
-      if (showError || !showData) {
-        Alert.alert('Error', 'Could not find show information');
-        return;
-      }
-
-      // Find and update the band member's consensus
-      let bandMemberIndex = -1;
-      let showMemberIndex = -1;
-      
-      console.log('🔍 DEBUG: Looking for notification recipient:', notification.notification_recipient);
-      console.log('🔍 DEBUG: Show members:', JSON.stringify(showData.show_members, null, 2));
-      
-      const updatedMembers = showData.show_members.map((member: any, idx: number) => {
-        if (member.show_member_type === 'band' && member.show_member_consensus) {
-          console.log(`🔍 DEBUG: Checking band ${member.show_member_name} consensus:`, member.show_member_consensus);
-          
-          const consensusIndex = member.show_member_consensus.findIndex(
-            (bm: any) => {
-              console.log(`🔍 DEBUG: Comparing ${bm.show_band_member_id} === ${notification.notification_recipient}`);
-              return bm.show_band_member_id === notification.notification_recipient;
-            }
-          );
-          
-          console.log(`🔍 DEBUG: Found consensus index: ${consensusIndex} for band ${member.show_member_name}`);
-          
-          if (consensusIndex !== -1) {
-            showMemberIndex = idx;
-            bandMemberIndex = consensusIndex;
-            
-            const updatedConsensus = [...member.show_member_consensus];
-            updatedConsensus[consensusIndex] = {
-              ...updatedConsensus[consensusIndex],
-              show_band_member_decision: true
-            };
-            
-            console.log('🔍 DEBUG: Updated consensus:', updatedConsensus);
-            
-            // Check if all band members have accepted
-            const allAccepted = updatedConsensus.every((bm: any) => bm.show_band_member_decision);
-            console.log('🔍 DEBUG: All accepted?', allAccepted);
-            
-            return {
-              ...member,
-              show_member_consensus: updatedConsensus,
-              show_member_decision: allAccepted
-            };
-          }
-        }
-        return member;
-      });
-
-      // Check if we found the member to update
-      if (showMemberIndex === -1 || bandMemberIndex === -1) {
-        console.error('🔍 DEBUG: Could not find band member in consensus array');
-        console.error('🔍 DEBUG: showMemberIndex:', showMemberIndex, 'bandMemberIndex:', bandMemberIndex);
-        Alert.alert('Error', 'Could not find your membership in this show');
-        return;
-      }
-
-      // Update the show
-      console.log('🔍 DEBUG: About to update show with members:', JSON.stringify(updatedMembers, null, 2));
-      
-      const { data: updateData, error: updateError } = await supabase
-        .from('shows')
-        .update({ show_members: updatedMembers })
-        .eq('show_id', notification.notification_data.show_id)
-        .select();
-
-      console.log('🔍 DEBUG: Update result:', { data: updateData, error: updateError });
-
-      if (updateError) {
-        console.error('🔍 DEBUG: Update failed:', updateError);
-        Alert.alert('Error', 'Could not update show status');
-        return;
-      }
-
-      if (!updateData || updateData.length === 0) {
-        console.error('🔍 DEBUG: No rows updated');
-        Alert.alert('Error', 'Show not found or not updated');
-        return;
-      }
-
-      // Mark notification as handled
-      await supabase
-        .from('notifications')
-        .update({ action_required: false, is_read: true })
-        .eq('notification_id', notification.notification_id);
-
-      // Check if the entire band has now accepted
-      const updatedBandMember = updatedMembers[showMemberIndex];
-      if (updatedBandMember?.show_member_decision) {
-        // All band members accepted - send band acceptance notifications
-        const recipientIds = new Set<string>();
-        
-        // Add promoter
-        recipientIds.add(showData.show_promoter);
-        
-        // Add venue spotter_id
-        const { data: venueData } = await supabase
-          .from('venues')
-          .select('spotter_id')
-          .eq('venue_id', showData.show_venue)
-          .single();
-        
-        if (venueData?.spotter_id) {
-          recipientIds.add(venueData.spotter_id);
-        }
-
-        // Add all show members (artists and band members)
-        for (const member of showData.show_members) {
-          if (member.show_member_type === 'artist') {
-            recipientIds.add(member.show_member_id);
-          } else if (member.show_member_type === 'band' && member.show_member_consensus) {
-            for (const bandMember of member.show_member_consensus) {
-              recipientIds.add(bandMember.show_band_member_id);
-            }
-          }
-        }
-
-        // Send band acceptance notifications
-        for (const recipientId of recipientIds) {
-          await notificationService.createBandShowAcceptanceNotification(
-            showData.show_promoter,
-            updatedBandMember.show_member_name,
-            recipientId,
-            showData.show_id,
-            {
-              venue_name: notification.notification_data.venue_name,
-              preferred_date: notification.notification_data.preferred_date,
-              preferred_time: notification.notification_data.preferred_time
-            }
-          );
-        }
-
-        Alert.alert('Success', `Your band ${updatedBandMember.show_member_name} has accepted the show invitation!`);
-      } else {
-        Alert.alert('Success', 'You have accepted the show invitation. Waiting for other band members to accept.');
-      }
-
-      fetchNotifications();
-    } catch (error) {
-      console.error('Error accepting band show invitation:', error);
-      Alert.alert('Error', 'Could not accept invitation');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Handle band member show invitation reject
-  const handleBandMemberShowInvitationReject = async (notification: Notification) => {
-    try {
-      Alert.alert(
-        'Reject Invitation',
-        'Are you sure you want to reject this show invitation for your band?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Reject',
-            style: 'destructive',
-            onPress: async () => {
-              // Mark notification as handled
-              await supabase
-                .from('notifications')
-                .update({ action_required: false, is_read: true })
-                .eq('notification_id', notification.notification_id);
-
-              Alert.alert('Success', 'You have declined the show invitation for your band');
-              fetchNotifications();
-            },
-          },
-        ]
-      );
-    } catch (error) {
-      console.error('Error rejecting band show invitation:', error);
-      Alert.alert('Error', 'Could not reject invitation');
-    }
-  };
-
-  // Handle venue show invitation accept (opens wizard)
   const handleVenueShowInvitationAccept = async (notification: Notification) => {
     try {
       if (!notification.notification_data?.show_id) {

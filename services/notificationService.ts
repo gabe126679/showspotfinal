@@ -576,7 +576,7 @@ class NotificationService {
       notification_recipient: venueSpotterId,
       notification_sender: promoterId,
       notification_title: 'Show Invitation',
-      notification_message: `${promoterName} has promoted you to host a show! Click below to view the show bill:`,
+      notification_message: `${promoterName} wants to put on a show at your venue. Accept to set the ticket price and send the lineup their confirmation.`,
       notification_data: {
         show_id: showId,
         venue_name: venueName,
@@ -631,65 +631,9 @@ class NotificationService {
   ): Promise<{ success: boolean; error?: string; results?: any[] }> {
     const results = [];
 
-    // Send invitations to all show members
-    for (const member of showMembers) {
-      if (member.show_member_type === 'artist') {
-        // Look up the artist's spotter_id (user auth ID) from the artists table
-        const { data: artistData, error: artistError } = await supabase
-          .from('artists')
-          .select('spotter_id')
-          .eq('artist_id', member.show_member_id)
-          .single();
-
-        if (artistError || !artistData?.spotter_id) {
-          console.error('Could not find spotter_id for artist:', member.show_member_id, artistError);
-          results.push({ member, result: { success: false, error: 'Artist not found' } });
-          continue;
-        }
-
-        // Send artist invitation to their spotter_id (user auth ID)
-        const result = await this.createArtistShowInvitationNotification(
-          promoterId,
-          promoterName,
-          artistData.spotter_id,
-          showId,
-          {
-            ...showData,
-            member_position: member.show_member_position
-          }
-        );
-        results.push({ member, result });
-      } else if (member.show_member_type === 'band' && member.show_member_consensus) {
-        // Send band member invitations - band_member_id is already the artist_id
-        for (const bandMember of member.show_member_consensus) {
-          // Look up the artist's spotter_id for each band member
-          const { data: artistData, error: artistError } = await supabase
-            .from('artists')
-            .select('spotter_id')
-            .eq('artist_id', bandMember.show_band_member_id)
-            .single();
-
-          if (artistError || !artistData?.spotter_id) {
-            console.error('Could not find spotter_id for band member:', bandMember.show_band_member_id, artistError);
-            results.push({ bandMember, result: { success: false, error: 'Band member not found' } });
-            continue;
-          }
-
-          const result = await this.createBandMemberShowInvitationNotification(
-            promoterId,
-            promoterName,
-            artistData.spotter_id,
-            member.show_member_name,
-            showId,
-            {
-              ...showData,
-              member_position: member.show_member_position
-            }
-          );
-          results.push({ bandMember, result });
-        }
-      }
-    }
+    // Only the venue is asked first. The acts get their "confirm you'll play" request
+    // after the venue accepts (database function venue_accept_show).
+    void showMembers;
 
     // Send venue invitation
     const venueResult = await this.createVenueShowInvitationNotification(

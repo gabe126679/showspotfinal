@@ -129,6 +129,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
   const [venueData, setVenueData] = useState<any>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [isPromoter, setIsPromoter] = useState(false);
+  const [promoterName, setPromoterName] = useState<string | null>(null);
   const [isPerformer, setIsPerformer] = useState(false);
   const [isVenueOwner, setIsVenueOwner] = useState(false);
   const [userGuarantee, setUserGuarantee] = useState<{
@@ -472,6 +473,10 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
           }
         }
 
+        // Credit whoever promoted the show
+        supabase.rpc('show_promoter_name', { p_show_id: show.show_id })
+          .then(({ data }) => setPromoterName(data ?? null));
+
         // Check if current user is promoter, performer, or venue owner and calculate guarantees
         if (session?.user) {
           setIsPromoter(show.show_promoter === session.user.id);
@@ -763,13 +768,16 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
               />
               <View style={styles.venueInfo}>
                 <Text style={styles.venueName}>{currentVenueData?.venue_name || 'Venue TBD'}</Text>
+                {promoterName && (
+                  <Text style={styles.venueLocation}>Promoted by {promoterName}</Text>
+                )}
                 {currentVenueData?.venue_location && (
                   <Text style={styles.venueLocation}>{currentVenueData.venue_location}</Text>
                 )}
                 {currentVenueData?.venue_address && (
                   <Text style={styles.venueAddress}>
-                    {typeof currentVenueData.venue_address === 'object' 
-                      ? currentVenueData.venue_address.address 
+                    {typeof currentVenueData.venue_address === 'object'
+                      ? (currentVenueData.venue_address.address || currentVenueData.venue_address.formatted_address) 
                       : currentVenueData.venue_address}
                   </Text>
                 )}

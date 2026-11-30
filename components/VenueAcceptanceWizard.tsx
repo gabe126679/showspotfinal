@@ -157,18 +157,9 @@ const VenueAcceptanceWizard: React.FC<VenueAcceptanceWizardProps> = ({ route }) 
       setSubmitting(true);
       console.log('Submitting venue acceptance...');
 
-      // Check if all members have accepted
-      const allMembersAccepted = showData.show_members?.every(member => member.show_member_decision === true) || false;
-      console.log('All members accepted:', allMembersAccepted);
-      
-      // Determine show status: only 'active' if venue AND all members have accepted
-      const newStatus = allMembersAccepted ? 'active' : 'pending';
-      console.log('Setting show status to:', newStatus);
-
       // Use the existing calculation function
       const individualArtistGuarantee = calculateArtistGuarantee();
-      console.log(`Per-artist guarantee: $${individualArtistGuarantee.toFixed(2)}`);
-      
+
       // Build artist guarantee array for database
       const artistGuaranteeArray: any[] = [];
       showData.show_members?.forEach(member => {
@@ -187,79 +178,28 @@ const VenueAcceptanceWizard: React.FC<VenueAcceptanceWizardProps> = ({ route }) 
         }
       });
 
-      // Update show with venue decision and pricing
-      const { error: updateError } = await supabase
-        .from('shows')
-        .update({
-          venue_decision: true,
-          show_status: newStatus,
-          show_ticket_price: ticketPrice,
-          venue_percentage: venuePercentage,
-          show_date: showData.show_preferred_date,
-          show_time: showData.show_preferred_time,
-          artist_guarantee: artistGuaranteeArray
-        })
-        .eq('show_id', show_id);
-
-      if (updateError) {
-        throw new Error(`Failed to update show: ${updateError.message}`);
+      // One server call: records the venue's yes and price, then asks every act to confirm they'll play
+      const { error: acceptError } = await supabase.rpc('venue_accept_show', {
+        p_show_id: show_id,
+        p_ticket_price: Number(ticketPrice) || 0,
+        p_venue_percentage: venuePercentage != null ? String(venuePercentage) : null,
+        p_artist_guarantee: artistGuaranteeArray,
+      });
+      if (acceptError) {
+        throw new Error(acceptError.message);
       }
 
-      // Send notifications to all show members and promoter
-      const notifications = [];
+      // Email the acts too (in-app requests are already sent). Not critical if it fails.
+      supabase.functions
+        .invoke('web-tickets', { body: { action: 'lineup-emails', show_id } })
+        .catch(e => console.warn('Lineup emails failed:', e));
 
-      // Notify all show members
-      for (const member of showData.show_members || []) {
-        if (member.show_member_type === 'artist') {
-          notifications.push(
-            notificationService.sendNotification(
-              member.show_member_id,
-              'venue_show_acceptance',
-              {
-                show_id: show_id,
-                venue_name: showData.venue_name,
-                artist_guarantee: individualArtistGuarantee,
-                show_date: showData.show_preferred_date,
-                show_time: showData.show_preferred_time,
-                ticket_price: ticketPrice,
-                venue_percentage: venuePercentage
-              }
-            )
-          );
-        }
-      }
-
-      // Notify promoter (without guarantee since promoters don't get paid)
-      notifications.push(
-        notificationService.sendNotification(
-          showData.show_promoter,
-          'venue_show_acceptance',
-          {
-            show_id: show_id,
-            venue_name: showData.venue_name,
-            // Remove artist_guarantee for promoter
-            show_date: showData.show_preferred_date,
-            show_time: showData.show_preferred_time,
-            ticket_price: ticketPrice,
-            venue_percentage: venuePercentage
-          }
-        )
-      );
-
-      // Wait for all notifications to send
-      await Promise.all(notifications);
-
-      // Check if show should be activated (in case status logic missed something)
-      const activationResult = await notificationService.checkAndActivateShow(show_id);
-      
-      const finalStatus = activationResult.activated ? 'active' : newStatus;
-      const successMessage = finalStatus === 'active' 
-        ? `Show is now ACTIVE! All performers and venue have accepted. Your guarantee is $${calculateGuarantee().toFixed(2)} if sold out.`
-        : `Venue acceptance recorded! Show will become ACTIVE once all performers accept. Your guarantee is $${calculateGuarantee().toFixed(2)} if sold out.`;
-
+      const noActs = !showData.show_members || showData.show_members.length === 0;
       Alert.alert(
-        'Success!',
-        successMessage,
+        'Show accepted',
+        noActs
+          ? 'The show is now live.'
+          : 'Each act has been asked to confirm. The show goes live once they all accept.',
         [{ text: 'OK', onPress: () => navigation.goBack() }]
       );
 

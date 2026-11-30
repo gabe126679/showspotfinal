@@ -454,7 +454,8 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
       let songsQuery = supabase
         .from('songs')
         .select('*')
-        .eq('band_id', band_id);
+        .eq('band_id', band_id)
+        .eq('song_kind', 'song');
 
       if (isBandMember || isOwner) {
         // Band members see all songs (pending and active)

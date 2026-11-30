@@ -25,6 +25,8 @@ interface SongUploadFormProps {
   artistData: any;
   bandData?: any;
   bandId?: string;
+  /** 'sample' uploads go on the Samples shelf (usually 1–2 minutes, no hard limit). Default 'song'. */
+  kind?: 'song' | 'sample';
 }
 
 const PRICE_SUGGESTIONS = [
@@ -40,7 +42,9 @@ const SongUploadForm: React.FC<SongUploadFormProps> = ({
   artistData,
   bandData,
   bandId,
+  kind = 'song',
 }) => {
+  const noun = kind === 'sample' ? 'Sample' : 'Song';
   const [songTitle, setSongTitle] = useState("");
   const [songPrice, setSongPrice] = useState("");
   const [songFile, setSongFile] = useState<any>(null);
@@ -341,6 +345,7 @@ const SongUploadForm: React.FC<SongUploadFormProps> = ({
         song_file: songFilePath,               // Required: actual song file path
         song_status: 'active',                 // Default to 'active'
         uploader_id: uploaderArtistId,         // Track who uploaded the song
+        song_kind: kind,                       // 'song' or 'sample'
       };
 
       // Handle band vs artist uploads differently
@@ -411,8 +416,8 @@ const SongUploadForm: React.FC<SongUploadFormProps> = ({
       Alert.alert(
         "Success", 
         bandId 
-          ? "Song uploaded! Other band members will be notified to approve it." 
-          : "Song uploaded successfully!",
+          ? `${noun} uploaded! Other band members will be notified to approve it.`
+          : `${noun} uploaded!`,
         [
           {
             text: "OK",
@@ -457,7 +462,7 @@ const SongUploadForm: React.FC<SongUploadFormProps> = ({
             <Text style={styles.closeButtonText}>✕</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>
-            {bandId ? `Upload Song to ${bandData?.band_name || 'Band'}` : 'Upload Song'}
+            {bandId ? `Upload ${noun} to ${bandData?.band_name || 'Band'}` : `Upload ${noun}`}
           </Text>
           <View style={styles.closeButton} />
         </LinearGradient>
@@ -465,19 +470,24 @@ const SongUploadForm: React.FC<SongUploadFormProps> = ({
         <ScrollView style={styles.formContainer} showsVerticalScrollIndicator={false}>
           {/* Song Title */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Song Title *</Text>
+            <Text style={styles.label}>{noun} Title *</Text>
+            {kind === 'sample' && (
+              <Text style={{ color: '#666', fontSize: 13, marginBottom: 6 }}>
+                Samples are short clips of your music. One to two minutes works best, but there's no limit.
+              </Text>
+            )}
             <TextInput
               style={styles.textInput}
               value={songTitle}
               onChangeText={setSongTitle}
-              placeholder="Enter song title"
+              placeholder={`Enter ${noun.toLowerCase()} title`}
               placeholderTextColor="#999"
             />
           </View>
 
           {/* Song Price */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Song Price *</Text>
+            <Text style={styles.label}>{noun} Price *</Text>
             <View style={styles.priceContainer}>
               <TextInput
                 style={[styles.textInput, styles.priceInput]}
@@ -566,7 +576,7 @@ const SongUploadForm: React.FC<SongUploadFormProps> = ({
               {loading ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <Text style={styles.submitButtonText}>Upload Song</Text>
+                <Text style={styles.submitButtonText}>Upload {noun}</Text>
               )}
             </LinearGradient>
           </TouchableOpacity>

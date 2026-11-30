@@ -1,0 +1,150 @@
+// Browse what artists have put on ShowSpot, by shelf: Songs, Samples (Shorts and Scripts coming).
+// Same chip style as the Search tab. Tapping a row plays it through the shared music player.
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, Image, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
+import { supabase } from '../lib/supabase';
+import { colors, fonts, spacing, borderRadius } from '../lib/theme';
+import { useMusicPlayer, Song } from './player';
+
+type Shelf = 'song' | 'sample' | 'short' | 'script';
+const SHELVES: { key: Shelf; label: string; ready: boolean }[] = [
+  { key: 'song', label: 'Songs', ready: true },
+  { key: 'sample', label: 'Samples', ready: true },
+  { key: 'short', label: 'Shorts', ready: false },
+  { key: 'script', label: 'Scripts', ready: false },
+];
+
+const imageUrl = (path?: string | null) => {
+  if (!path) return 'https://showspot.albanyfirst.org/icon.png';
+  if (path.startsWith('http')) return path;
+  return supabase.storage.from('song-images').getPublicUrl(path).data.publicUrl;
+};
+
+export default function MediaLibrary({ title }: { title?: string }) {
+  const { playSong, currentSong } = useMusicPlayer();
+  const [shelf, setShelf] = useState<Shelf>('song');
+  const [items, setItems] = useState<Song[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async (kind: Shelf) => {
+    if (kind !== 'song' && kind !== 'sample') { setItems([]); return; }
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('songs')
+        .select('song_id, song_title, song_image, song_file, artist_id, spotter_id, song_price, song_type, band_id, created_at')
+        .eq('song_kind', kind)
+        .eq('song_status', 'active')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      const rows = (data || []) as Song[];
+
+      // Names for the rows: artists and bands in two small lookups
+      const artistIds = [...new Set(rows.filter(r => r.artist_id && r.song_type !== 'band').map(r => r.artist_id))];
+      const bandIds = [...new Set(rows.filter(r => r.band_id).map(r => r.band_id as string))];
+      const [artists, bands] = await Promise.all([
+        artistIds.length ? supabase.from('artists').select('artist_id, artist_name').in('artist_id', artistIds) : Promise.resolve({ data: [] as any[] }),
+        bandIds.length ? supabase.from('bands').select('band_id, band_name').in('band_id', bandIds) : Promise.resolve({ data: [] as any[] }),
+      ]);
+      const artistName = new Map((artists.data || []).map((a: any) => [a.artist_id, a.artist_name]));
+      const bandName = new Map((bands.data || []).map((b: any) => [b.band_id, b.band_name]));
+      setItems(rows.map(r => ({
+        ...r,
+        artist_name: artistName.get(r.artist_id),
+        band_name: r.band_id ? bandName.get(r.band_id) : undefined,
+      })));
+    } catch (e) {
+      console.error('Media library load failed:', e);
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(shelf); }, [shelf, load]);
+
+  const current = SHELVES.find(s => s.key === shelf)!;
+
+  return (
+    <View style={styles.wrap}>
+      {title ? <Text style={styles.title}>{title}</Text> : null}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        {SHELVES.map(s => (
+          <TouchableOpacity
+            key={s.key}
+            style={[styles.chip, shelf === s.key && styles.chipActive]}
+            onPress={() => setShelf(s.key)}
+            activeOpacity={0.75}
+          >
+            <Text style={[styles.chipText, shelf === s.key && styles.chipTextActive]}>{s.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      {!current.ready ? (
+        <Text style={styles.empty}>{current.label} are coming soon.</Text>
+      ) : loading ? (
+        <ActivityIndicator color={colors.primary.magenta} style={{ marginTop: spacing.xl }} />
+      ) : items.length === 0 ? (
+        <Text style={styles.empty}>
+          No {current.label.toLowerCase()} yet. Artists can add them from the Create tab.
+        </Text>
+      ) : (
+        items.map(item => {
+          const playing = currentSong?.song_id === item.song_id;
+          const price = Number(item.song_price) > 0 ? `$${Number(item.song_price).toFixed(2)}` : 'Free';
+          return (
+            <TouchableOpacity
+              key={item.song_id}
+              style={[styles.row, playing && styles.rowPlaying]}
+              onPress={() => playSong(item, items)}
+              activeOpacity={0.8}
+            >
+              <Image source={{ uri: imageUrl(item.song_image) }} style={styles.art} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle} numberOfLines={1}>{item.song_title}</Text>
+                <Text style={styles.rowSub} numberOfLines={1}>
+                  {item.band_name || item.artist_name || 'ShowSpot artist'} · {price}
+                </Text>
+              </View>
+              <Text style={styles.play}>{playing ? '♪' : '▶'}</Text>
+            </TouchableOpacity>
+          );
+        })
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing['2xl'] },
+  title: { color: colors.text.primary, fontFamily: fonts.family.bold, fontSize: fonts.size.lg, marginBottom: spacing.sm },
+  chips: { paddingVertical: spacing.sm },
+  chip: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    marginRight: spacing.sm,
+    borderRadius: borderRadius.xl,
+    backgroundColor: colors.background.card,
+    borderWidth: 1,
+    borderColor: colors.interactive.border,
+  },
+  chipActive: { backgroundColor: colors.primary.magenta, borderColor: colors.primary.magenta },
+  chipText: { fontSize: fonts.size.md, color: colors.text.secondary, fontFamily: fonts.family.semiBold },
+  chipTextActive: { color: colors.text.primary },
+  empty: { color: colors.text.tertiary, fontSize: fonts.size.md, marginTop: spacing.lg, textAlign: 'center' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    borderRadius: borderRadius.md,
+    marginTop: spacing.xs,
+  },
+  rowPlaying: { backgroundColor: 'rgba(255, 0, 255, 0.12)' },
+  art: { width: 48, height: 48, borderRadius: 8, marginRight: spacing.md, backgroundColor: '#1a1035' },
+  rowTitle: { color: colors.text.primary, fontFamily: fonts.family.semiBold, fontSize: fonts.size.base },
+  rowSub: { color: colors.text.tertiary, fontSize: fonts.size.sm, marginTop: 2 },
+  play: { color: colors.primary.magenta, fontSize: 18, paddingHorizontal: spacing.sm },
+});

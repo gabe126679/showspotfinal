@@ -37,6 +37,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../lib/supabase';
 import { notificationService } from '../services/notificationService';
+import SongUploadForm from './SongUploadForm';
 import { ToastManager } from './Toast';
 import { colors, fonts, spacing, borderRadius } from '../lib/theme';
 
@@ -92,6 +93,8 @@ const Create = () => {
 
   // App flow states - determines which screen to show
   const [currentFlow, setCurrentFlow] = useState<'selection' | 'band_wizard' | 'show_wizard'>('selection');
+  // Song / sample upload sheet (null = closed)
+  const [uploadKind, setUploadKind] = useState<'song' | 'sample' | null>(null);
   
   // Band formation states
   const [bandName, setBandName] = useState('');
@@ -824,6 +827,50 @@ const Create = () => {
                 <Text style={styles.optionTitle}>Promote a Show</Text>
                 <Text style={styles.optionDescription}>
                   Organize a live music event and build the lineup
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.optionCard}
+              onPress={() => setUploadKind('song')}
+              activeOpacity={0.75}
+            >
+              <LinearGradient
+                colors={[colors.primary.magenta, colors.primary.purple]}
+                style={styles.optionIconBadge}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              >
+                <Ionicons name="musical-note-outline" size={24} color="#fff" />
+              </LinearGradient>
+              <View style={styles.optionTextGroup}>
+                <Text style={styles.optionTitle}>Upload a Song</Text>
+                <Text style={styles.optionDescription}>
+                  Release a track at your own price. You keep the money
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.optionCard}
+              onPress={() => setUploadKind('sample')}
+              activeOpacity={0.75}
+            >
+              <LinearGradient
+                colors={[colors.primary.magenta, colors.primary.purple]}
+                style={styles.optionIconBadge}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              >
+                <Ionicons name="pulse-outline" size={24} color="#fff" />
+              </LinearGradient>
+              <View style={styles.optionTextGroup}>
+                <Text style={styles.optionTitle}>Upload a Sample</Text>
+                <Text style={styles.optionDescription}>
+                  A short clip of your music, usually 1 to 2 minutes
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
@@ -1719,6 +1766,14 @@ const Create = () => {
       >
         {renderCurrentFlow()}
       </KeyboardAvoidingView>
+
+      {/* Song / sample upload, same form the artist profile uses */}
+      <SongUploadForm
+        visible={uploadKind !== null}
+        kind={uploadKind ?? 'song'}
+        artistData={currentArtist}
+        onClose={() => setUploadKind(null)}
+      />
     </SafeAreaView>
   );
 };

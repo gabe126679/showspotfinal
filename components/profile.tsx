@@ -274,6 +274,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
         .from("songs")
         .select("*")
         .eq("song_status", "active")
+        .eq("song_kind", "song")
         .order("created_at", { ascending: false });
 
       if (activeProfile === 'artist' && artistID) {

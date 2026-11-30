@@ -511,6 +511,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         .from('songs')
         .select('*')
         .eq('artist_id', artist_id)
+        .eq('song_kind', 'song')
         .eq('song_type', 'artist')
         .eq('song_status', 'active')
         .eq('song_approved', true)

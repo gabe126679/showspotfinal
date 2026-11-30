@@ -27,6 +27,7 @@ import {
 import { supabase } from '../lib/supabase';
 import PlaylistModal from './PlaylistModal';
 import EmptyState from './EmptyState';
+import MediaLibrary from './MediaLibrary';
 import { ToastManager } from './Toast';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -770,14 +771,10 @@ const Player = () => {
           <View style={styles.moreButton} />
         </View>
 
-        <EmptyState
-          icon="music"
-          title="No Song Playing"
-          subtitle="Discover local artists and bands, then tap a song to start playing. Your music journey begins with a single tap!"
-          actionLabel="Explore Artists"
-          onAction={() => navigation.navigate('BottomTabs' as never, { screen: 'Search' } as never)}
-          style={styles.emptyStateContainer}
-        />
+        {/* Nothing playing yet: show the library so there's always something to pick */}
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <MediaLibrary title="Pick something to play" />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -964,6 +961,7 @@ const Player = () => {
           </TouchableOpacity>
         </View>
 
+        <MediaLibrary title="Library" />
       </ScrollView>
 
       {/* Options Modal */}

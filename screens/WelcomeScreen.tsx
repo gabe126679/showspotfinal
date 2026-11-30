@@ -18,6 +18,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../App";
 import Svg, { Path, Circle, Defs, RadialGradient, Stop } from "react-native-svg";
+import { supabase } from "../lib/supabase";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, "Welcome">;
 
@@ -63,6 +64,17 @@ const WelcomeScreen = () => {
   const feature2Anim = useRef(new Animated.Value(0)).current;
   const feature3Anim = useRef(new Animated.Value(0)).current;
   const buttonsAnim = useRef(new Animated.Value(0)).current;
+
+  // Already signed in on this phone? Skip the welcome screen and go straight into the app.
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!cancelled && data.session) {
+        navigation.reset({ index: 0, routes: [{ name: 'BottomTabs' as never }] });
+      }
+    });
+    return () => { cancelled = true; };
+  }, [navigation]);
 
   useEffect(() => {
     // Logo entrance animation

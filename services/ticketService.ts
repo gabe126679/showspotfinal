@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { v4 as uuidv4 } from 'uuid';
+import * as Crypto from 'expo-crypto';
 
 export interface TicketData {
   ticket_id?: string;

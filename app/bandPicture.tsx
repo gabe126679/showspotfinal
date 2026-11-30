@@ -14,7 +14,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { uploadLocalFile } from '../utils/uploadFile';
-import { v4 as uuidv4 } from 'uuid';
+import * as Crypto from 'expo-crypto'; // uuid's v4 needs a random-values polyfill the app doesn't load
 
 const MAX_IMAGES = 6;
 
@@ -49,13 +49,13 @@ export default function BandPicture({ route, navigation }) {
         const asset = result.assets[0];
         const uri = asset.uri;
         const fileExt = uri.split('.').pop()?.toLowerCase() || 'jpg';
-        const fileName = `${uuidv4()}.${fileExt}`;
+        const fileName = `${Crypto.randomUUID()}.${fileExt}`;
         
         const newImages = [...images];
         newImages[index] = {
           uri,
           fileName,
-          type: `image/${fileExt}`,
+          type: asset.mimeType || `image/${fileExt === 'jpg' ? 'jpeg' : fileExt}`,
         };
         setImages(newImages);
       }

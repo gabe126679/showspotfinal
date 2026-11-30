@@ -14,7 +14,7 @@ import { supabase } from '../lib/supabase';
 import { ticketService } from '../services/ticketService';
 import { paymentService } from '../services/paymentService';
 import { notificationService } from '../services/notificationService';
-import { v4 as uuidv4 } from 'uuid';
+import * as Crypto from 'expo-crypto';
 import { formatShowDate } from '../utils/dateUtils';
 import { useUser } from '../context/userContext';
 import AuthPromptModal from './AuthPromptModal';
@@ -173,7 +173,7 @@ const TicketPurchaseModal: React.FC<TicketPurchaseModalProps> = ({
       console.log('Creating ticket after successful payment');
 
       // Generate QR code data
-      const ticketId = uuidv4();
+      const ticketId = Crypto.randomUUID();
       const qrCodeData = {
         ticket_id: ticketId,
         show_id: showData.show_id,

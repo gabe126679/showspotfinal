@@ -14,7 +14,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.showspot.app",
-      "buildNumber": "14",
+      "buildNumber": "15",
       "supportsTablet": false,
       "requireFullScreen": true,
       "jsEngine": "jsc",
@@ -78,7 +78,15 @@
       "@react-native-community/datetimepicker",
       "expo-status-bar",
       "expo-video",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "dynamic"
+          }
+        }
+      ]
     ],
     "extra": {
       "router": {},

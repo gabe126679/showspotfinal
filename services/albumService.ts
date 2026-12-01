@@ -66,7 +66,8 @@ class AlbumService {
       const { albumTitle, albumPrice, albumType, artistId, bandId, firstSong } = params;
 
       // Determine album status based on type
-      const albumStatus = albumType === 'artist' ? 'active' : 'pending';
+      // No approval step: albums (artist or band) are live as soon as they're made
+      const albumStatus = 'active';
       
       // Initialize consensus array for band albums
       let albumConsensus: Array<{ member_id: string; member_decision: boolean }> = [];
@@ -115,7 +116,7 @@ class AlbumService {
       }
 
       // Send notifications for band albums
-      if (albumType === 'band' && bandId && data) {
+      if (false && albumType === 'band' && bandId && data) { // approval requests retired
         try {
           // Get current user info
           const { data: { user } } = await supabase.auth.getUser();

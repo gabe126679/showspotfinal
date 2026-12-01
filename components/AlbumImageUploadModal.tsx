@@ -103,10 +103,14 @@ const AlbumImageUploadModal: React.FC<AlbumImageUploadModalProps> = ({
       
       // Get file extension
       const fileExtension = selectedImage.split('.').pop() || 'jpg';
-      const fileName = `album_${albumId}_${Date.now()}.${fileExtension}`;
+      const { data: sess } = await supabase.auth.getSession();
+      const uid = sess?.session?.user?.id;
+      if (!uid) throw new Error('Not signed in');
+      // Must sit in the uploader's own folder (storage rule)
+      const fileName = `${uid}/album_${albumId}_${Date.now()}.${fileExtension}`;
 
       // Upload the image's real bytes (same bucket as song images)
-      await uploadLocalFile('song-images', fileName, selectedImage, `image/${fileExtension}`);
+      await uploadLocalFile('song-images', fileName, selectedImage, `image/${fileExtension.toLowerCase() === 'jpg' ? 'jpeg' : fileExtension.toLowerCase()}`);
 
       // Get public URL
       const { data: publicUrlData } = supabase.storage

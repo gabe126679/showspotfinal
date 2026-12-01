@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { safeBack } from '../utils/navigation';
-import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT } from '../utils/slidePanel';
+import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT, usePeekFill } from '../utils/slidePanel';
 import {
   StyleSheet,
   View,
@@ -275,6 +275,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
 
   // Animation refs - matching profile.tsx exactly
   const panelTranslateY = useRef(new Animated.Value(COLLAPSED_TRANSLATE_Y)).current;
+  const peek = usePeekFill(); // closed panel banner always reaches the bottom of the screen
   const handleOpacity = useRef(new Animated.Value(1)).current;
   const nameOpacity = useRef(new Animated.Value(1)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -1632,47 +1633,49 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
         ]}
       >
         {/* Name header inside panel with clickable collapse arrow */}
-        <LinearGradient
-          colors={["#2a2882", "#ff00ff"]}
-          style={styles.panelHeader}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-        >
-          {/* Clickable band name - collapses when expanded */}
-          <TouchableOpacity
-            onPress={expanded ? handleCollapseArrowPress : undefined}
-            activeOpacity={expanded ? 0.7 : 1}
-            style={styles.nameClickableArea}
+        <View ref={peek.ref} onLayout={peek.onLayout}>
+          <LinearGradient
+            colors={["#2a2882", "#ff00ff"]}
+            style={[styles.panelHeader, peek.style]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
           >
-            <Text style={styles.nameTextInside} numberOfLines={1}>
-              {currentData.name}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Visual handle indicator */}
-          <View style={styles.panelHandle} />
-
-          {/* Swipe hint when collapsed */}
-          {!expanded && (
-            <View style={styles.swipeHintContainer}>
-              <Text style={styles.swipeHintArrow}>▲</Text>
-              <Text style={styles.swipeHintText}>Swipe up for details</Text>
-              <Text style={styles.swipeHintArrow}>▲</Text>
-            </View>
-          )}
-
-          {/* Clickable collapse arrow - vertically centered */}
-          {expanded && (
+            {/* Clickable band name - collapses when expanded */}
             <TouchableOpacity
-              style={styles.collapseArrowButton}
-              onPress={handleCollapseArrowPress}
-              activeOpacity={0.7}
-              hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+              onPress={expanded ? handleCollapseArrowPress : undefined}
+              activeOpacity={expanded ? 0.7 : 1}
+              style={styles.nameClickableArea}
             >
-              <Text style={styles.swipeDownIndicator}>▼</Text>
+              <Text style={styles.nameTextInside} numberOfLines={1}>
+                {currentData.name}
+              </Text>
             </TouchableOpacity>
-          )}
-        </LinearGradient>
+
+            {/* Visual handle indicator */}
+            <View style={styles.panelHandle} />
+
+            {/* Swipe hint when collapsed */}
+            {!expanded && (
+              <View style={styles.swipeHintContainer}>
+                <Text style={styles.swipeHintArrow}>▲</Text>
+                <Text style={styles.swipeHintText}>Swipe up for details</Text>
+                <Text style={styles.swipeHintArrow}>▲</Text>
+              </View>
+            )}
+
+            {/* Clickable collapse arrow - vertically centered */}
+            {expanded && (
+              <TouchableOpacity
+                style={styles.collapseArrowButton}
+                onPress={handleCollapseArrowPress}
+                activeOpacity={0.7}
+                hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+              >
+                <Text style={styles.swipeDownIndicator}>▼</Text>
+              </TouchableOpacity>
+            )}
+          </LinearGradient>
+        </View>
 
         {/* Scrollable tabs */}
         <ScrollView

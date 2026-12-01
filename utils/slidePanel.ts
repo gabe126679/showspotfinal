@@ -42,3 +42,28 @@ export function publicPanelMetrics(panelTop: number) {
 export function imageMarginTop(containerPaddingTop: number) {
   return SAFE_TOP + PANEL_HEADER_HEIGHT - containerPaddingTop;
 }
+
+/**
+ * Makes the closed panel's header reach the bottom of the screen on every phone.
+ * Measures where the header really sits when the panel is closed (on mount) and sets its
+ * minimum height to fill the rest of the screen, so the panel's white body never peeks out.
+ * Wrap the header in <View ref={peek.ref} onLayout={peek.onLayout}> and add peek.style to it.
+ */
+import { useRef as _useRef, useState as _useState, useCallback as _useCallback } from 'react';
+export function usePeekFill() {
+  const ref = _useRef<any>(null);
+  const done = _useRef(false);
+  const [minHeight, setMinHeight] = _useState<number | undefined>(undefined);
+  const onLayout = _useCallback(() => {
+    if (done.current) return;
+    requestAnimationFrame(() => {
+      ref.current?.measureInWindow((_x, y, _w, h) => {
+        if (done.current || !h) return;
+        done.current = true;
+        const visible = Dimensions.get('window').height - y;
+        if (visible > h + 1) setMinHeight(Math.ceil(visible));
+      });
+    });
+  }, []);
+  return { ref, onLayout, style: minHeight ? { minHeight } : null };
+}

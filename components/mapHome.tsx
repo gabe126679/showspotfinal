@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import { StyleSheet, View, Dimensions, Text, TouchableOpacity, StatusBar, ScrollView, Image, Animated, Easing, Linking } from "react-native";
+import { StyleSheet, View, Dimensions, Text, TouchableOpacity, Pressable, StatusBar, ScrollView, Image, Animated, Easing, Linking } from "react-native";
 import MapView, { Marker, Callout } from "react-native-maps";
 import * as Location from "expo-location";
 import { useNavigation } from "@react-navigation/native";
@@ -1603,12 +1603,7 @@ const ShowCard = ({ show, hasVoted, onVote, onPress }) => {
 
   return (
     <Animated.View style={[styles.showCard, { transform: [{ scale: scaleAnim }] }]}>
-      <TouchableOpacity
-        activeOpacity={0.95}
-        onPress={handleCardPress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-      >
+      <View>
         <View style={styles.showCardContent}>
           {/* Image Section - Separate touch handling */}
           <View style={styles.showImageContainer}>
@@ -1626,13 +1621,13 @@ const ShowCard = ({ show, hasVoted, onVote, onPress }) => {
               scrollEventThrottle={16}
             >
               {displayImages.map((image, index) => (
-                <View key={index} style={styles.showImageSlide}>
+                <Pressable key={index} style={styles.showImageSlide} onPress={handleCardPress}>
                   <Image
                     source={{ uri: image }}
                     style={styles.showImage}
                     resizeMode="cover"
                   />
-                </View>
+                </Pressable>
               ))}
             </ScrollView>
 
@@ -1673,7 +1668,7 @@ const ShowCard = ({ show, hasVoted, onVote, onPress }) => {
           </View>
 
           {/* Content Section */}
-          <View style={styles.showCardDetails}>
+          <TouchableOpacity activeOpacity={0.8} onPress={handleCardPress} style={styles.showCardDetails}>
             <View style={styles.showCardInfo}>
               <Text style={styles.showHeadliner} numberOfLines={1}>
                 {show.web?.headliner || getHeadlinerFromMembers(show.show_members)}
@@ -1707,9 +1702,9 @@ const ShowCard = ({ show, hasVoted, onVote, onPress }) => {
                 </Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </TouchableOpacity>
         </View>
-      </TouchableOpacity>
+      </View>
     </Animated.View>
   );
 };
@@ -1814,12 +1809,7 @@ const ArtistCard = ({ artist, userRating, onRate, onPress }) => {
 
   return (
     <Animated.View style={[styles.artistCard, { transform: [{ scale: scaleAnim }] }]}>
-      <TouchableOpacity
-        activeOpacity={0.95}
-        onPress={handleCardPress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-      >
+      <View>
         <View style={styles.artistCardContent}>
           {/* Image Section */}
           <View style={styles.artistImageContainer}>
@@ -1837,13 +1827,13 @@ const ArtistCard = ({ artist, userRating, onRate, onPress }) => {
               scrollEventThrottle={16}
             >
               {displayImages.map((image, index) => (
-                <View key={index} style={styles.artistImageSlide}>
+                <Pressable key={index} style={styles.artistImageSlide} onPress={handleCardPress}>
                   <Image
                     source={{ uri: image }}
                     style={styles.artistImage}
                     resizeMode="cover"
                   />
-                </View>
+                </Pressable>
               ))}
             </ScrollView>
 
@@ -1884,7 +1874,7 @@ const ArtistCard = ({ artist, userRating, onRate, onPress }) => {
           </View>
 
           {/* Content Section */}
-          <View style={styles.artistCardDetails}>
+          <TouchableOpacity activeOpacity={0.8} onPress={handleCardPress} style={styles.artistCardDetails}>
             <View style={styles.artistCardInfo}>
               <Text style={styles.artistName} numberOfLines={1}>
                 {artist.name}
@@ -1917,9 +1907,9 @@ const ArtistCard = ({ artist, userRating, onRate, onPress }) => {
                 </Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </TouchableOpacity>
         </View>
-      </TouchableOpacity>
+      </View>
 
       {/* Rating Modal - Improved */}
       {showRatingModal && (

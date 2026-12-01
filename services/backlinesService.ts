@@ -44,7 +44,7 @@ class BacklinesService {
       }
 
       // Send notifications for band backline applications
-      if (backlineArtistType === 'band' && requestingMember) {
+      if (false && backlineArtistType === 'band' && requestingMember) { // band vote retired: backlines are active right away
         try {
           // Get current user info
           const { data: { user } } = await supabase.auth.getUser();

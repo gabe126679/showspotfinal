@@ -139,9 +139,9 @@ const BacklineApplicationModal: React.FC<BacklineApplicationModalProps> = ({
       if (result.success) {
         Alert.alert(
           'Success!', 
-          artistType === 'artist' 
-            ? 'Your backline application has been submitted and is now active!'
-            : 'Your band backline application has been submitted. Waiting for band consensus.'
+          artistType === 'artist'
+            ? "You're on the backline for this show."
+            : "Your band is on the backline for this show."
         );
         onApplicationSubmitted();
         onClose();
@@ -178,7 +178,7 @@ const BacklineApplicationModal: React.FC<BacklineApplicationModalProps> = ({
           {type === 'solo' ? 'Solo Artist' : item.band_name}
         </Text>
         <Text style={styles.optionType}>
-          {type === 'solo' ? 'Apply as individual artist' : 'Apply as band (requires consensus)'}
+          {type === 'solo' ? 'Apply as individual artist' : 'Apply as your band'}
         </Text>
       </View>
       {submitting && (

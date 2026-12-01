@@ -34,8 +34,27 @@ import { backlinesService, BacklineInfo } from "../services/backlinesService";
 import BacklineApplicationModal from "./BacklineApplicationModal";
 import { ToastManager } from './Toast';
 import * as WebBrowser from 'expo-web-browser';
+import { Ionicons } from '@expo/vector-icons';
 
 const TICKET_SITE = 'https://showspot.albanyfirst.org';
+
+// Open the ticket page signed in: the server gives a one-time code the website trades for its own session.
+async function openTicketPage(slug: string) {
+  let url = `${TICKET_SITE}/s/${slug}`;
+  try {
+    const { data: s } = await supabase.auth.getSession();
+    if (s?.session) {
+      const { data } = await supabase.functions.invoke('web-handoff', { body: {} });
+      const code = (data as any)?.token_hash;
+      if (code) url += `#handoff=${encodeURIComponent(code)}`;
+    }
+  } catch { /* open signed out if the code can't be made */ }
+  await WebBrowser.openBrowserAsync(url, {
+    presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+    controlsColor: '#ff00ff',
+    toolbarColor: '#2a2882',
+  });
+}
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -908,12 +927,16 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
                 </Text>
               )}
               {showData?.show_status === 'active' && ticketPage && (
-                <TouchableOpacity
-                  style={styles.ticketPanelButton}
-                  activeOpacity={0.85}
-                  onPress={() => WebBrowser.openBrowserAsync(`${TICKET_SITE}/s/${ticketPage.slug}`)}
-                >
-                  <Text style={styles.ticketPanelButtonText}>Get Tickets</Text>
+                <TouchableOpacity activeOpacity={0.85} onPress={() => openTicketPage(ticketPage.slug)}>
+                  <LinearGradient
+                    colors={['#ff00ff', '#8b00ff', '#2a2882']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.ticketPanelButton}
+                  >
+                    <Ionicons name="ticket-outline" size={18} color="#fff" />
+                    <Text style={styles.ticketPanelButtonText}>Get Tickets</Text>
+                  </LinearGradient>
                 </TouchableOpacity>
               )}
               
@@ -1326,12 +1349,17 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
 
           {/* Get Tickets for active shows: opens the show's ticket page on the website */}
           {showData?.show_status === 'active' && ticketPage && (
-            <TouchableOpacity
-              style={styles.ticketActionButton}
-              activeOpacity={0.85}
-              onPress={() => WebBrowser.openBrowserAsync(`${TICKET_SITE}/s/${ticketPage.slug}`)}
-            >
-              <Text style={styles.ticketActionText}>Get Tickets</Text>
+            <TouchableOpacity activeOpacity={0.85} onPress={() => openTicketPage(ticketPage.slug)} style={styles.ticketActionShadow}>
+              <LinearGradient
+                colors={['#ff00ff', '#8b00ff', '#2a2882']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.ticketActionButton}
+              >
+                <Ionicons name="ticket-outline" size={20} color="#fff" />
+                <Text style={styles.ticketActionText}>Tickets</Text>
+                {showData?.ticket_price ? <Text style={styles.ticketActionPrice}>${Number(showData.ticket_price).toFixed(0)}</Text> : null}
+              </LinearGradient>
             </TouchableOpacity>
           )}
 
@@ -1695,24 +1723,43 @@ const styles = StyleSheet.create({
     fontFamily: 'Amiko-Regular',
   },
   // Vote action button styles
+  ticketActionShadow: {
+    marginBottom: 12,
+    borderRadius: 14,
+    shadowColor: '#ff00ff',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    elevation: 8,
+  },
   ticketActionButton: {
-    backgroundColor: '#ff00ff',
-    borderRadius: 8,
+    borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    marginTop: 6,
+    minWidth: 72,
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
   },
   ticketActionText: {
     color: '#fff',
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '700',
+    marginTop: 2,
+    fontFamily: 'Amiko-SemiBold',
+  },
+  ticketActionPrice: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 11,
+    marginTop: 1,
   },
   ticketPanelButton: {
-    backgroundColor: '#2a2882',
-    borderRadius: 24,
-    paddingVertical: 13,
+    flexDirection: 'row',
+    gap: 8,
+    borderRadius: 26,
+    paddingVertical: 14,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 14,
   },
   ticketPanelButtonText: {

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Image, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
 import { confirmDeleteSong } from '../utils/deleteMedia';
 import { Ionicons } from '@expo/vector-icons';
+import { openSafetyMenu, getBlockedIds } from '../utils/safety';
 import { supabase } from '../lib/supabase';
 import { colors, fonts, spacing, borderRadius } from '../lib/theme';
 import { useMusicPlayer, Song } from './player';
@@ -44,7 +45,9 @@ export default function MediaLibrary({ title }: { title?: string }) {
         .order('created_at', { ascending: false })
         .limit(50);
       if (error) throw error;
-      const rows = (data || []) as Song[];
+      const blocked = await getBlockedIds();
+      const rows = ((data || []) as Song[]).filter(r =>
+        !blocked.has(String(r.artist_id)) && !blocked.has(String(r.band_id)) && !blocked.has(String((r as any).spotter_id)));
 
       // Names for the rows: artists and bands in two small lookups
       const artistIds = [...new Set(rows.filter(r => r.artist_id && r.song_type !== 'band').map(r => r.artist_id))];
@@ -105,6 +108,8 @@ export default function MediaLibrary({ title }: { title?: string }) {
               key={item.song_id}
               style={[styles.row, playing && styles.rowPlaying]}
               onPress={() => playSong(item, items)}
+              onLongPress={() => openSafetyMenu({ type: 'song', id: item.song_id, name: item.song_title }, () => load(shelf))}
+              delayLongPress={400}
               activeOpacity={0.8}
             >
               <Image source={{ uri: imageUrl(item.song_image) }} style={styles.art} />

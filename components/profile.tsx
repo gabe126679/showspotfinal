@@ -15,6 +15,7 @@ import {
   Vibration,
   Modal,
   Linking,
+  Alert,
 } from "react-native";
 import { PanGestureHandler, State } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,6 +26,7 @@ import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
 import { confirmDeleteSong, confirmDeleteAlbum } from '../utils/deleteMedia';
+import { unblockAll } from '../utils/safety';
 import { LinearGradient } from "expo-linear-gradient";
 import SongUploadForm from "./SongUploadForm";
 import { useMusicPlayer } from "./player";
@@ -1143,6 +1145,47 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
     } catch (error) {
       console.error('Unexpected error during sign out:', error);
     }
+  };
+
+  // Delete account (Apple requires this in-app). Two confirmations, then the server removes
+  // the person's ShowSpot data and their login.
+  const handleUnblockAll = () => {
+    Alert.alert('Unblock everyone?', "Accounts you've blocked will be able to message you again, and you'll see their profiles and songs.", [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Unblock', onPress: async () => { await unblockAll(); Alert.alert('Done', "You haven't blocked anyone now."); } },
+    ]);
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Delete your account?',
+      'This permanently deletes your ShowSpot account: your profiles, songs, albums, venues, tickets and messages. Bands you started go to another member. This can\'t be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          style: 'destructive',
+          onPress: () => Alert.alert('Are you sure?', 'Your account will be deleted right now.', [
+            { text: 'Keep my account', style: 'cancel' },
+            {
+              text: 'Delete forever',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  const { data, error } = await supabase.functions.invoke('delete-account', { body: { confirm: 'DELETE' } });
+                  if (error || (data as any)?.error) throw new Error((data as any)?.error || error?.message || 'Something went wrong');
+                  await supabase.auth.signOut().catch(() => {});
+                  Alert.alert('Account deleted', 'Your ShowSpot account has been deleted.');
+                  navigation.reset({ index: 0, routes: [{ name: 'Welcome' as never }] });
+                } catch (e: any) {
+                  Alert.alert("Couldn't delete your account", e?.message || 'Please try again.');
+                }
+              },
+            },
+          ]),
+        },
+      ]
+    );
   };
 
   const handleSongPress = (song: Song) => {
@@ -2402,6 +2445,12 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                 <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
                   <Text style={styles.signOutText}>Sign Out</Text>
                 </TouchableOpacity>
+                <TouchableOpacity style={styles.deleteAccountButton} onPress={handleUnblockAll}>
+                  <Text style={styles.unblockText}>Unblock everyone you've blocked</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.deleteAccountButton} onPress={handleDeleteAccount}>
+                  <Text style={styles.deleteAccountText}>Delete account</Text>
+                </TouchableOpacity>
               </>
             ) : activeProfile === 'artist' ? (
               <>
@@ -2441,6 +2490,12 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                 <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
                   <Text style={styles.signOutText}>Sign Out</Text>
                 </TouchableOpacity>
+                <TouchableOpacity style={styles.deleteAccountButton} onPress={handleUnblockAll}>
+                  <Text style={styles.unblockText}>Unblock everyone you've blocked</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.deleteAccountButton} onPress={handleDeleteAccount}>
+                  <Text style={styles.deleteAccountText}>Delete account</Text>
+                </TouchableOpacity>
               </>
             ) : (
               <>
@@ -2479,6 +2534,12 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                 
                 <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
                   <Text style={styles.signOutText}>Sign Out</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.deleteAccountButton} onPress={handleUnblockAll}>
+                  <Text style={styles.unblockText}>Unblock everyone you've blocked</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.deleteAccountButton} onPress={handleDeleteAccount}>
+                  <Text style={styles.deleteAccountText}>Delete account</Text>
                 </TouchableOpacity>
               </>
             )}
@@ -3143,6 +3204,20 @@ const styles = StyleSheet.create({
     borderColor: "#ff00ff",
     alignItems: "center",
     marginTop: 10,
+  },
+  deleteAccountButton: {
+    alignItems: "center",
+    paddingVertical: 12,
+    marginTop: 4,
+  },
+  unblockText: {
+    fontSize: 13,
+    color: "rgba(255, 255, 255, 0.6)",
+  },
+  deleteAccountText: {
+    fontSize: 13,
+    color: "rgba(255, 80, 80, 0.85)",
+    textDecorationLine: "underline",
   },
   signOutText: {
     fontSize: 15,

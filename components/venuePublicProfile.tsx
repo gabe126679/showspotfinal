@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { safeBack } from '../utils/navigation';
+import { openSafetyMenu } from '../utils/safety';
 import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT, usePeekFill } from '../utils/slidePanel';
 import {
   StyleSheet,
@@ -675,6 +676,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
         <ShowSpotHeader 
           showBackButton={true}
           onBackPress={() => safeBack(navigation)}
+          onMorePress={isOwner ? undefined : () => openSafetyMenu({ type: 'venue', id: venue_id, name: venueData?.venue_name }, () => safeBack(navigation))}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}
@@ -701,6 +703,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
         <ShowSpotHeader 
           showBackButton={true}
           onBackPress={() => safeBack(navigation)}
+          onMorePress={isOwner ? undefined : () => openSafetyMenu({ type: 'venue', id: venue_id, name: venueData?.venue_name }, () => safeBack(navigation))}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}
@@ -733,6 +736,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
         <ShowSpotHeader 
           showBackButton={true}
           onBackPress={() => safeBack(navigation)}
+          onMorePress={isOwner ? undefined : () => openSafetyMenu({ type: 'venue', id: venue_id, name: venueData?.venue_name }, () => safeBack(navigation))}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}

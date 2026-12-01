@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { safeBack } from '../utils/navigation';
+import { openSafetyMenu } from '../utils/safety';
 import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT, usePeekFill } from '../utils/slidePanel';
 import {
   StyleSheet,
@@ -1466,6 +1467,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
         <ShowSpotHeader
           showBackButton={true}
           onBackPress={() => safeBack(navigation)}
+          onMorePress={(isOwner || isBandMember) ? undefined : () => openSafetyMenu({ type: 'band', id: band_id, name: bandData?.band_name }, () => safeBack(navigation))}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}

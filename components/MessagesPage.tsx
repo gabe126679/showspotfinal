@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
+import { openSafetyMenu, getBlockedIds } from '../utils/safety';
 import { supabase } from '../lib/supabase';
 import ShowSpotHeader from './ShowSpotHeader';
 import { messagingService, Conversation, Message, SearchableEntity, EntityType } from '../services/messagingService';
@@ -110,7 +111,13 @@ const MessagesPage: React.FC = () => {
       const result = await messagingService.getAllUserConversations(sessionData.session.user.id);
       
       if (result.success && result.data) {
-        setAllConversations(result.data);
+        const blocked = await getBlockedIds();
+        const keep = (c: Conversation) => !blocked.has(String(c.otherEntityId));
+        setAllConversations({
+          spotter: result.data.spotter.filter(keep),
+          artist: result.data.artist.filter(keep),
+          venue: result.data.venue.filter(keep),
+        });
       }
     } catch (error) {
       console.error('Error loading conversations:', error);
@@ -547,6 +554,10 @@ const MessagesPage: React.FC = () => {
           <ShowSpotHeader
             showBackButton={true}
             onBackPress={() => setViewMode('conversations')}
+            onMorePress={selectedConversation ? () => openSafetyMenu(
+              { type: (selectedConversation.entityType as any) || 'spotter', id: selectedConversation.entityId, name: selectedConversation.entityName },
+              () => { setViewMode('conversations'); loadAllConversations(); }
+            ) : undefined}
           />
           
           <KeyboardAvoidingView

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { safeBack } from '../utils/navigation';
+import { openSafetyMenu } from '../utils/safety';
 import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT, usePeekFill } from '../utils/slidePanel';
 import {
   StyleSheet,
@@ -1054,6 +1055,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
         <ShowSpotHeader 
           showBackButton={true}
           onBackPress={() => safeBack(navigation)}
+          onMorePress={(isVenueOwner || isPerformer) ? undefined : () => openSafetyMenu({ type: 'show', id: show_id, name: 'this show' }, () => safeBack(navigation))}
           onNotificationPress={() => {
             console.log('Notification pressed');
           }}
@@ -1080,6 +1082,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
         <ShowSpotHeader 
           showBackButton={true}
           onBackPress={() => safeBack(navigation)}
+          onMorePress={(isVenueOwner || isPerformer) ? undefined : () => openSafetyMenu({ type: 'show', id: show_id, name: 'this show' }, () => safeBack(navigation))}
           onNotificationPress={() => {
             console.log('Notification pressed');
           }}
@@ -1248,6 +1251,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
         <ShowSpotHeader 
           showBackButton={true}
           onBackPress={() => safeBack(navigation)}
+          onMorePress={(isVenueOwner || isPerformer) ? undefined : () => openSafetyMenu({ type: 'show', id: show_id, name: 'this show' }, () => safeBack(navigation))}
           onNotificationPress={() => {
             console.log('Notification pressed');
           }}

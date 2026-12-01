@@ -5,6 +5,7 @@ import * as Location from "expo-location";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../App";
+import { getBlockedIds } from '../utils/safety';
 import { supabase } from "../lib/supabase";
 import ShowSpotHeader from './ShowSpotHeader';
 import { notificationService } from '../services/notificationService';
@@ -305,7 +306,8 @@ const MapHome = () => {
         metadata: band.band_genre
       }));
 
-      const allArtists = [...formattedArtists, ...formattedBands];
+      const blocked = await getBlockedIds();
+      const allArtists = [...formattedArtists, ...formattedBands].filter(a => !blocked.has(String(a.id)));
       // Shuffle array for random order
       const shuffled = allArtists.sort(() => Math.random() - 0.5);
       setArtists(shuffled);

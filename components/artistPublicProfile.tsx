@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { safeBack } from '../utils/navigation';
+import { openSafetyMenu } from '../utils/safety';
 import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT, usePeekFill } from '../utils/slidePanel';
 import {
   StyleSheet,
@@ -1382,6 +1383,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         <ShowSpotHeader 
           showBackButton={true}
           onBackPress={() => safeBack(navigation)}
+          onMorePress={isOwner ? undefined : () => openSafetyMenu({ type: 'artist', id: artist_id, name: artistData?.artist_name }, () => safeBack(navigation))}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}
@@ -1408,6 +1410,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         <ShowSpotHeader 
           showBackButton={true}
           onBackPress={() => safeBack(navigation)}
+          onMorePress={isOwner ? undefined : () => openSafetyMenu({ type: 'artist', id: artist_id, name: artistData?.artist_name }, () => safeBack(navigation))}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}
@@ -1437,6 +1440,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         <ShowSpotHeader 
           showBackButton={true}
           onBackPress={() => safeBack(navigation)}
+          onMorePress={isOwner ? undefined : () => openSafetyMenu({ type: 'artist', id: artist_id, name: artistData?.artist_name }, () => safeBack(navigation))}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}

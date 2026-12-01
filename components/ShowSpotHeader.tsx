@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Ionicons } from "@expo/vector-icons";
 import { View, Image, StyleSheet, Text, TouchableOpacity, Dimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -14,6 +15,8 @@ interface ShowSpotHeaderProps {
   onBackPress?: () => void;
   onNotificationPress?: () => void;
   onMessagePress?: () => void;
+  /** Shows a "more" button next to Back (report / block on public profiles) */
+  onMorePress?: () => void;
   isVenue?: boolean;
 }
 
@@ -42,6 +45,7 @@ const ShowSpotHeader: React.FC<ShowSpotHeaderProps> = ({
   onBackPress,
   onNotificationPress,
   onMessagePress,
+  onMorePress,
   isVenue = false,
 }) => {
   const [unreadCount, setUnreadCount] = React.useState(0);
@@ -150,7 +154,7 @@ const ShowSpotHeader: React.FC<ShowSpotHeaderProps> = ({
         end={{ x: 1, y: 0 }}
       >
         {/* Left side - Back button or ShowSpot logo */}
-        <View style={styles.leftSection}>
+        <View style={[styles.leftSection, { flexDirection: 'row', alignItems: 'center' }]}>
           {showBackButton ? (
             <TouchableOpacity 
               style={styles.backButton}
@@ -165,8 +169,13 @@ const ShowSpotHeader: React.FC<ShowSpotHeaderProps> = ({
               source={require("../assets/showspotlogo.png")} 
             />
           )}
+          {onMorePress && (
+            <TouchableOpacity style={styles.moreButton} onPress={onMorePress} hitSlop={8} accessibilityLabel="Report or block">
+              <Ionicons name="ellipsis-horizontal" size={20} color="#fff" />
+            </TouchableOpacity>
+          )}
         </View>
-        
+
         {/* Center - ShowSpot text */}
         <View style={styles.centerSection}>
           <Text style={styles.showspotText}>ShowSpot</Text>
@@ -254,6 +263,13 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 24,
     fontWeight: "bold",
+  },
+  moreButton: {
+    width: 32,
+    height: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 16,
   },
   iconButton: {
     width: 40,

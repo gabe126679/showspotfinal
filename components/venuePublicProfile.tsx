@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { safeBack } from '../utils/navigation';
+import { PAYMENTS_LIVE } from '../config/stripe';
 import { openSafetyMenu } from '../utils/safety';
 import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT, usePeekFill } from '../utils/slidePanel';
 import {
@@ -814,7 +815,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
 
         {/* Unified profile action bar - Tip / Rating / Follow */}
         <Animated.View style={[styles.profileActionBar, { opacity: nameOpacity }]}>
-          {!isOwner && (
+          {!isOwner && PAYMENTS_LIVE && (
             <TouchableOpacity
               style={styles.profileActionButton}
               onPress={() => handlePaymentAction('tip')}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { safeBack } from '../utils/navigation';
+import { PAYMENTS_LIVE } from '../config/stripe';
 import { openSafetyMenu } from '../utils/safety';
 import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT, usePeekFill } from '../utils/slidePanel';
 import {
@@ -820,12 +821,14 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         ) : null}
         <View style={styles.songPriceSection}>
           <Text style={styles.songPrice}>${song.song_price}</Text>
-          <TouchableOpacity
-            style={styles.songPurchaseButton}
-            onPress={() => handlePaymentAction('song', song)}
-          >
-            <Text style={styles.songPurchaseButtonText}>+</Text>
-          </TouchableOpacity>
+          {(PAYMENTS_LIVE || Number(song.song_price) === 0) && (
+            <TouchableOpacity
+              style={styles.songPurchaseButton}
+              onPress={() => handlePaymentAction('song', song)}
+            >
+              <Text style={styles.songPurchaseButtonText}>+</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
       {isOwner && (
@@ -1006,7 +1009,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                             <Ionicons name="trash-outline" size={14} color="#fff" />
                           </TouchableOpacity>
                         )}
-                        {album.album_status === 'active' && (
+                        {album.album_status === 'active' && (PAYMENTS_LIVE || Number(album.album_price) === 0) && (
                           <TouchableOpacity
                             style={styles.albumPurchaseButton}
                             onPress={(e) => {
@@ -1500,7 +1503,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
 
         {/* Unified profile action bar - Tip / Rating / Follow */}
         <Animated.View style={[styles.profileActionBar, { opacity: nameOpacity }]}>
-          {!isOwner && (
+          {!isOwner && PAYMENTS_LIVE && (
             <TouchableOpacity
               style={styles.profileActionButton}
               onPress={() => handlePaymentAction('tip')}

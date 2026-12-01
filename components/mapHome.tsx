@@ -764,7 +764,7 @@ const MapHome = () => {
                 show={show}
                 hasVoted={userVotes[show.show_id] || false}
                 onVote={() => handleVoteShow(show.show_id)}
-                onPress={() => show.web
+                onPress={() => show.show_status === 'web' && show.web
                   ? Linking.openURL(`https://showspot.albanyfirst.org/s/${show.web.slug}`)
                   : navigation.navigate('ShowBill', { show_id: show.show_id })}
               />

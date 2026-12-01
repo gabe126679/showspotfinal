@@ -32,6 +32,9 @@ import { ticketService } from "../services/ticketService";
 import { backlinesService, BacklineInfo } from "../services/backlinesService";
 import BacklineApplicationModal from "./BacklineApplicationModal";
 import { ToastManager } from './Toast';
+import * as WebBrowser from 'expo-web-browser';
+
+const TICKET_SITE = 'https://showspot.albanyfirst.org';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -168,6 +171,8 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
   // Tabs state
   const [tabs, setTabs] = useState<TabData[]>(SHOW_BILL_TABS);
   
+  // Ticket page on the website (created automatically when the show goes active)
+  const [ticketPage, setTicketPage] = useState<{ slug: string; is_demo: boolean } | null>(null);
   // Ticket sales data
   const [ticketSalesInfo, setTicketSalesInfo] = useState<{
     ticketsSold: number;
@@ -460,6 +465,10 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
           preferred_time: showWithAllData.preferred_time
         });
         setShowData(showWithAllData);
+
+        // Ticket page for active shows: buying happens on the website (venue's Stripe checkout, QR tickets)
+        supabase.from('web_shows').select('slug, is_demo').eq('show_id', show.show_id).maybeSingle()
+          .then(({ data }) => setTicketPage(data ?? null));
 
         // Fetch ticket sales info if show is active
         if (showWithAllData.show_status === 'active') {
@@ -896,6 +905,15 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
                   Price will be set when venue confirms the show
                 </Text>
               )}
+              {showData?.show_status === 'active' && ticketPage && (
+                <TouchableOpacity
+                  style={styles.ticketPanelButton}
+                  activeOpacity={0.85}
+                  onPress={() => WebBrowser.openBrowserAsync(`${TICKET_SITE}/s/${ticketPage.slug}`)}
+                >
+                  <Text style={styles.ticketPanelButtonText}>Get Tickets</Text>
+                </TouchableOpacity>
+              )}
               
               {/* Ticket Sales Information */}
               {showData?.show_status === 'active' && ticketSalesInfo && (
@@ -1296,13 +1314,21 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
             styles.statusActionButton,
             currentData.status === 'active' ? styles.statusActionActive : styles.statusActionPending
           ]}>
-            <Text style={styles.statusActionIcon}>
-              {currentData.status === 'active' ? '●' : '○'}
-            </Text>
             <Text style={styles.statusActionLabel}>
               {currentData.status === 'active' ? 'Active' : 'Pending'}
             </Text>
           </View>
+
+          {/* Get Tickets for active shows: opens the show's ticket page on the website */}
+          {showData?.show_status === 'active' && ticketPage && (
+            <TouchableOpacity
+              style={styles.ticketActionButton}
+              activeOpacity={0.85}
+              onPress={() => WebBrowser.openBrowserAsync(`${TICKET_SITE}/s/${ticketPage.slug}`)}
+            >
+              <Text style={styles.ticketActionText}>Get Tickets</Text>
+            </TouchableOpacity>
+          )}
 
           {/* Vote button for pending shows */}
           {showData?.show_status === 'pending' && (
@@ -1662,6 +1688,31 @@ const styles = StyleSheet.create({
     fontFamily: 'Amiko-Regular',
   },
   // Vote action button styles
+  ticketActionButton: {
+    backgroundColor: '#ff00ff',
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 6,
+    alignItems: 'center',
+  },
+  ticketActionText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  ticketPanelButton: {
+    backgroundColor: '#2a2882',
+    borderRadius: 24,
+    paddingVertical: 13,
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  ticketPanelButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '700',
+  },
   voteActionContainer: {
     marginTop: 4,
   },

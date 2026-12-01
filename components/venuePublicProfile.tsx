@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
-import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop } from '../utils/slidePanel';
+import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT } from '../utils/slidePanel';
 import {
   StyleSheet,
   View,
@@ -872,7 +872,6 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
               <Text style={styles.nameTextInside} numberOfLines={1}>
                 {currentData.name}
               </Text>
-              <Ionicons name="business-outline" size={16} color="#fff" style={styles.venueIcon} />
             </TouchableOpacity>
 
             {/* Swipe hint - only show when collapsed */}
@@ -1147,7 +1146,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     position: 'relative',
-    minHeight: DIMS.PANEL_HEADER_HEIGHT,
+    minHeight: Math.max(DIMS.PANEL_HEADER_HEIGHT, PANEL_HEADER_MIN_HEIGHT),
   },
   nameTextInside: {
     fontSize: 24,

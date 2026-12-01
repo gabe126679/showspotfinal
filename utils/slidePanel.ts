@@ -14,6 +14,8 @@ export const PANEL_HEADER_HEIGHT = 85;
 export const headerBoxStyle = { height: SAFE_TOP + PANEL_HEADER_HEIGHT, overflow: 'hidden' as const };
 /** How much of the closed panel (handle + name) peeks above the bottom of the screen. */
 export const PANEL_PEEK = 84;
+/** Minimum panel header height so the closed panel shows only the header, never its white body. */
+export const PANEL_HEADER_MIN_HEIGHT = PANEL_PEEK + SAFE_BOTTOM;
 /** Height of one accordion row (Songs, Shows, ...) inside the panel. */
 export const PANEL_ROW_HEIGHT = 58;
 

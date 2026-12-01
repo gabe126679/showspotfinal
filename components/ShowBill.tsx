@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
-import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop } from '../utils/slidePanel';
+import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT } from '../utils/slidePanel';
 import {
   StyleSheet,
   View,
@@ -1353,14 +1353,6 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
               <Text style={styles.nameTextInside} numberOfLines={1}>
                 {currentData.name}
               </Text>
-              <View style={[
-                styles.statusIndicator,
-                currentData.status === 'active' ? styles.statusIndicatorActive : styles.statusIndicatorPending
-              ]}>
-                <Text style={styles.statusIndicatorText}>
-                  {currentData.status === 'active' ? '●' : '○'}
-                </Text>
-              </View>
             </TouchableOpacity>
 
             {/* Clickable collapse arrow - vertically centered */}
@@ -1720,7 +1712,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     position: 'relative',
-    minHeight: DIMS.PANEL_HEADER_HEIGHT,
+    minHeight: Math.max(DIMS.PANEL_HEADER_HEIGHT, PANEL_HEADER_MIN_HEIGHT),
   },
   nameTextInside: {
     fontSize: 24,

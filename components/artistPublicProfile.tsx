@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
-import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop } from '../utils/slidePanel';
+import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT } from '../utils/slidePanel';
 import {
   StyleSheet,
   View,
@@ -2122,7 +2122,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     position: 'relative',
-    minHeight: DIMS.PANEL_HEADER_HEIGHT,
+    minHeight: Math.max(DIMS.PANEL_HEADER_HEIGHT, PANEL_HEADER_MIN_HEIGHT),
   },
   nameTextInside: {
     fontSize: 24,

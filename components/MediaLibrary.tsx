@@ -2,6 +2,8 @@
 // Same chip style as the Search tab. Tapping a row plays it through the shared music player.
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Image, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
+import { confirmDeleteSong } from '../utils/deleteMedia';
+import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { colors, fonts, spacing, borderRadius } from '../lib/theme';
 import { useMusicPlayer, Song } from './player';
@@ -25,6 +27,10 @@ export default function MediaLibrary({ title }: { title?: string }) {
   const [shelf, setShelf] = useState<Shelf>('song');
   const [items, setItems] = useState<Song[]>([]);
   const [loading, setLoading] = useState(false);
+  const [myId, setMyId] = useState<string | null>(null);
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setMyId(data?.session?.user?.id ?? null));
+  }, []);
 
   const load = useCallback(async (kind: Shelf) => {
     if (kind !== 'song' && kind !== 'sample') { setItems([]); return; }
@@ -32,7 +38,7 @@ export default function MediaLibrary({ title }: { title?: string }) {
     try {
       const { data, error } = await supabase
         .from('songs')
-        .select('song_id, song_title, song_image, song_file, artist_id, spotter_id, song_price, song_type, band_id, created_at')
+        .select('song_id, song_title, song_image, song_file, artist_id, spotter_id, uploader_id, song_price, song_type, band_id, created_at, song_kind')
         .eq('song_kind', kind)
         .eq('song_status', 'active')
         .order('created_at', { ascending: false })
@@ -109,6 +115,15 @@ export default function MediaLibrary({ title }: { title?: string }) {
                   {item.created_at ? ` · ${new Date(item.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}
                 </Text>
               </View>
+              {myId && ((item as any).spotter_id === myId || (item as any).uploader_id === myId) && (
+                <TouchableOpacity
+                  hitSlop={8}
+                  style={{ paddingHorizontal: spacing.sm }}
+                  onPress={() => confirmDeleteSong(item as any, () => setItems(prev => prev.filter(x => x.song_id !== item.song_id)))}
+                >
+                  <Ionicons name="trash-outline" size={18} color="rgba(255,255,255,0.6)" />
+                </TouchableOpacity>
+              )}
               {playing && isLoading ? (
                 <ActivityIndicator color={colors.primary.magenta} style={{ paddingHorizontal: spacing.sm }} />
               ) : (

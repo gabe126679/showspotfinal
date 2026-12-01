@@ -27,6 +27,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
+import { confirmDeleteSong, confirmDeleteAlbum } from '../utils/deleteMedia';
 import { LinearGradient } from "expo-linear-gradient";
 import { useMusicPlayer, Song } from "./player";
 import ShowSpotHeader from "./ShowSpotHeader";
@@ -825,6 +826,15 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
           </TouchableOpacity>
         </View>
       </View>
+      {isOwner && (
+        <TouchableOpacity
+          style={styles.songDeleteButton}
+          hitSlop={8}
+          onPress={() => confirmDeleteSong(song as any, () => setSongs(prev => prev.filter(x => x.song_id !== song.song_id)))}
+        >
+          <Ionicons name="trash-outline" size={16} color="#c0392b" />
+        </TouchableOpacity>
+      )}
       <TouchableOpacity
         style={styles.playButton}
         onPress={() => handleSongPress(song)}
@@ -981,6 +991,17 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                             }}
                           >
                             <Ionicons name="camera-outline" size={14} color="#fff" />
+                          </TouchableOpacity>
+                        )}
+                        {isOwner && (
+                          <TouchableOpacity
+                            style={styles.albumEditImageButton}
+                            onPress={(e) => {
+                              e.stopPropagation();
+                              confirmDeleteAlbum(album, () => setAlbums(prev => prev.filter(a => a.album_id !== album.album_id)));
+                            }}
+                          >
+                            <Ionicons name="trash-outline" size={14} color="#fff" />
                           </TouchableOpacity>
                         )}
                         {album.album_status === 'active' && (
@@ -2430,6 +2451,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+  },
+  songDeleteButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 6,
   },
   albumEditImageButton: {
     backgroundColor: 'rgba(255, 255, 255, 0.1)',

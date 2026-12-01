@@ -24,6 +24,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
+import { confirmDeleteSong, confirmDeleteAlbum } from '../utils/deleteMedia';
 import { LinearGradient } from "expo-linear-gradient";
 import SongUploadForm from "./SongUploadForm";
 import { useMusicPlayer } from "./player";
@@ -1157,6 +1158,15 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
         </Text>
         <Text style={styles.songPrice}>${song.song_price}</Text>
       </View>
+      {activeProfile !== 'spotter' && (
+        <TouchableOpacity
+          style={styles.songDeleteButton}
+          hitSlop={8}
+          onPress={() => confirmDeleteSong(song as any, () => setSongs(prev => prev.filter(x => x.song_id !== song.song_id)))}
+        >
+          <Ionicons name="trash-outline" size={16} color="#c0392b" />
+        </TouchableOpacity>
+      )}
       <TouchableOpacity
         style={styles.playButton}
         onPress={() => handleSongPress(song)}
@@ -2139,12 +2149,17 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                                 <Text style={styles.albumDate}>
                                   Created {formatShowDate(album.created_at)}
                                 </Text>
-                                {album.album_type === 'band' && album.album_status === 'pending' && (
-                                  <Text style={styles.albumPendingText}>
-                                    Awaiting band approval
-                                  </Text>
-                                )}
                               </View>
+                              <TouchableOpacity
+                                style={styles.songDeleteButton}
+                                hitSlop={8}
+                                onPress={(e) => {
+                                  e.stopPropagation();
+                                  confirmDeleteAlbum(album, () => setAlbums(prev => prev.filter(a => a.album_id !== album.album_id)));
+                                }}
+                              >
+                                <Ionicons name="trash-outline" size={16} color="#c0392b" />
+                              </TouchableOpacity>
                               <View style={styles.albumExpandButton}>
                                 <Text style={styles.albumExpandIcon}>
                                   {isExpanded ? '▼' : '▶'}
@@ -3141,6 +3156,14 @@ const styles = StyleSheet.create({
   songsList: {
     maxHeight: 300,
     marginBottom: 10,
+  },
+  songDeleteButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 6,
   },
   songItem: {
     flexDirection: 'row',

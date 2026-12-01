@@ -1,6 +1,6 @@
 // artistSignup.tsx
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,17 @@ const ArtistSignup = () => {
   const [artistName, setArtistName] = useState('');
   const [mainInstrument, setMainInstrument] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Default the artist name to the spotter's name
+  useEffect(() => {
+    (async () => {
+      const { data: s } = await supabase.auth.getSession();
+      const uid = s?.session?.user?.id;
+      if (!uid) return;
+      const { data } = await supabase.from('spotters').select('full_name').eq('id', uid).maybeSingle();
+      if (data?.full_name) setArtistName(prev => prev || data.full_name);
+    })();
+  }, []);
 
   const handleArtistSubmit = async () => {
     if (!artistName || !mainInstrument) {

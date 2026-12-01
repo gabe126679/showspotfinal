@@ -16,6 +16,7 @@ import {
   Platform,
   Vibration,
   Modal,
+  Alert,
 } from "react-native";
 // No longer needed - using TouchableOpacity for collapse arrow
 // import { PanGestureHandler, State } from 'react-native-gesture-handler';
@@ -79,6 +80,7 @@ interface BandMember {
   artist_name: string;
   artist_profile_image?: string;
   accepted: boolean;
+  role?: string | null;
 }
 
 interface BandData {
@@ -437,7 +439,8 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
           // Combine with consensus data to show accepted status
           const membersWithStatus = members.map(member => ({
             ...member,
-            accepted: band.band_consensus?.find((c: any) => c.member === member.artist_id)?.accepted || false
+            accepted: band.band_consensus?.find((c: any) => c.member === member.artist_id)?.accepted || false,
+            role: band.band_roles?.[member.artist_id] ?? null,
           }));
           setBandMembers(membersWithStatus);
         }
@@ -946,6 +949,20 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
     setCurrentAlbumImage(undefined);
   };
 
+  const editMyRole = (current?: string | null) => {
+    Alert.prompt(
+      'Your role in this band',
+      'What do you play or do in this band?',
+      async (value) => {
+        const { error } = await supabase.rpc('set_my_band_role', { p_band_id: band_id, p_role: value ?? '' });
+        if (error) { Alert.alert("Couldn't save your role", error.message); return; }
+        setBandMembers(list => list.map(m => m.artist_id === currentUserArtistId ? { ...m, role: (value || '').trim() || null } : m));
+      },
+      'plain-text',
+      current || ''
+    );
+  };
+
   // Render tab content
   const renderTabContent = (tab: TabData) => {
     if (!tab.expanded) return null;
@@ -959,6 +976,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
                 key={member.artist_id} 
                 style={styles.memberItem}
                 onPress={() => navigation.navigate('ArtistPublicProfile', { artist_id: member.artist_id })}
+                onLongPress={() => member.artist_id === currentUserArtistId && editMyRole(member.role)}
               >
                 <Image
                   source={{ 
@@ -967,10 +985,17 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
                   style={styles.memberImage}
                 />
                 <View style={styles.memberInfo}>
-                  <Text style={styles.memberName}>{member.artist_name}</Text>
+                  <Text style={styles.memberName}>{member.artist_name}{member.role ? ` · ${member.role}` : ''}</Text>
                   <Text style={styles.memberStatus}>
                     {member.accepted ? 'Active Member' : 'Pending Approval'}
                   </Text>
+                  {member.artist_id === currentUserArtistId && (
+                    <TouchableOpacity onPress={() => editMyRole(member.role)} hitSlop={8}>
+                      <Text style={[styles.memberStatus, { color: '#ff00ff', fontWeight: '600' }]}>
+                        {member.role ? 'Change your role' : 'Set your role'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </TouchableOpacity>
             ))}
@@ -981,7 +1006,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
                 </View>
                 <View style={styles.memberInfo}>
                   <Text style={styles.memberName}>{m.invite_name}{m.invite_role ? ` · ${m.invite_role}` : ''}</Text>
-                  <Text style={styles.memberStatus}>Not on ShowSpot yet</Text>
+                  <Text style={styles.memberStatus}>Invited: hasn't joined yet</Text>
                 </View>
               </View>
             ))}

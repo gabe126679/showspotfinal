@@ -8,6 +8,7 @@ import Create from "../components/create";
 import Player from "../components/player";
 import Profile from "../components/profile";
 import CustomTabBar from "../components/CustomTabBar";
+import BandInvitePrompt from "../components/BandInvitePrompt";
 import { supabase } from "../lib/supabase";
 
 const Tab = createBottomTabNavigator();
@@ -44,6 +45,7 @@ const BottomTabs = () => {
   };
 
   return (
+    <>
     <Tab.Navigator
       id="BottomTabs"
       screenOptions={{
@@ -86,6 +88,8 @@ const BottomTabs = () => {
         />}
       />
     </Tab.Navigator>
+    <BandInvitePrompt />
+    </>
   );
 };
 

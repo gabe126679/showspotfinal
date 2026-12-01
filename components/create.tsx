@@ -47,6 +47,7 @@ interface Artist {
   artist_id: string;
   artist_name: string;
   artist_profile_image?: string;
+  main_instrument?: string;
 }
 
 interface SelectedMember {
@@ -103,6 +104,7 @@ const Create = () => {
   const [offAppMembers, setOffAppMembers] = useState<{ name: string; role: string; email: string }[]>([]);
   const [newMemberName, setNewMemberName] = useState('');
   const [newMemberRole, setNewMemberRole] = useState('');
+  const [creatorRole, setCreatorRole] = useState<string | null>(null); // null = use main instrument
   const [newMemberEmail, setNewMemberEmail] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Artist[]>([]);
@@ -215,7 +217,7 @@ const Create = () => {
         // Get artist details
         const { data: artistData } = await supabase
           .from('artists')
-          .select('artist_id, artist_name, artist_profile_image')
+          .select('artist_id, artist_name, artist_profile_image, main_instrument')
           .eq('spotter_id', user.id)
           .single();
 
@@ -495,6 +497,7 @@ const Create = () => {
     setNewMemberName('');
     setNewMemberRole('');
     setNewMemberEmail('');
+    setCreatorRole(null);
   };
 
   const addOffAppMember = () => {
@@ -748,6 +751,7 @@ const Create = () => {
         p_name: bandName.trim(),
         p_artist_ids: selectedMembers.filter(m => m.artist_id !== currentArtist.artist_id).map(m => m.artist_id),
         p_invites: offAppMembers.map(m => ({ name: m.name, role: m.role, email: m.email })),
+        p_creator_role: (creatorRole ?? currentArtist.main_instrument ?? '').trim() || null,
       });
       if (error || !bandId) throw error ?? new Error('No band id returned');
 
@@ -931,9 +935,18 @@ const Create = () => {
               </View>
               <View style={styles.bandMemberDetails}>
                 <Text style={styles.bandMemberName}>{member.artist_name}</Text>
-                <Text style={styles.bandMemberRole}>
-                  {index === 0 ? 'You' : 'On ShowSpot: gets a request to confirm'}
-                </Text>
+                {index === 0 ? (
+                  <TextInput
+                    style={styles.bandCreatorRoleInput}
+                    value={creatorRole ?? currentArtist?.main_instrument ?? ''}
+                    onChangeText={setCreatorRole}
+                    placeholder="Your role in this band (e.g. Bass)"
+                    placeholderTextColor="rgba(255,255,255,0.45)"
+                    maxLength={40}
+                  />
+                ) : (
+                  <Text style={styles.bandMemberRole}>On ShowSpot: gets a request to confirm</Text>
+                )}
               </View>
             </View>
             {index !== 0 && (
@@ -2817,6 +2830,18 @@ const styles = StyleSheet.create({
     fontSize: fonts.size.base,
     fontWeight: '600',
     marginBottom: 2,
+  },
+  bandCreatorRoleInput: {
+    color: '#fff',
+    fontSize: 14,
+    marginTop: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    minWidth: 180,
   },
   bandMemberRole: {
     color: 'rgba(255, 255, 255, 0.6)',

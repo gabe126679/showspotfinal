@@ -165,6 +165,50 @@ export async function signInWithGoogleToken(idToken: string): Promise<OAuthResul
 }
 
 /**
+ * Sign in with Apple (native sheet). Apple requires this alongside Google sign-in.
+ * Sends a hashed nonce to Apple and the raw nonce to Supabase so the token can't be replayed.
+ */
+export async function signInWithApple(): Promise<OAuthResult> {
+  try {
+    const AppleAuthentication = await import('expo-apple-authentication');
+    const Crypto = await import('expo-crypto');
+    const rawNonce = Crypto.randomUUID();
+    const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
+    const credential = await AppleAuthentication.signInAsync({
+      requestedScopes: [
+        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+        AppleAuthentication.AppleAuthenticationScope.EMAIL,
+      ],
+      nonce: hashedNonce,
+    });
+    if (!credential.identityToken) return { success: false, error: 'Apple did not return a sign-in token' };
+
+    const { data, error } = await supabase.auth.signInWithIdToken({
+      provider: 'apple',
+      token: credential.identityToken,
+      nonce: rawNonce,
+    });
+    if (error) return { success: false, error: error.message };
+    if (!data.user) return { success: false, error: 'No user returned' };
+
+    // Apple only shares the name the first time someone signs in, so save it then
+    const given = credential.fullName?.givenName ?? '';
+    const family = credential.fullName?.familyName ?? '';
+    const fullName = `${given} ${family}`.trim() || data.user.user_metadata?.full_name || null;
+    if (fullName && !data.user.user_metadata?.full_name) {
+      await supabase.auth.updateUser({ data: { full_name: fullName } }).catch(() => {});
+    }
+    await ensureSpotterRow(data.user.id, data.user.email, fullName);
+    const needsProfile = await checkNeedsProfile(data.user.id);
+    return { success: true, needsProfile };
+  } catch (e: any) {
+    if (e?.code === 'ERR_REQUEST_CANCELED') return { success: false, error: '' }; // user closed the sheet
+    console.error('Apple sign in error:', e);
+    return { success: false, error: e?.message || 'Apple sign in failed' };
+  }
+}
+
+/**
  * Legacy OAuth flow using WebBrowser (fallback)
  * This has issues with redirect on iOS Expo Go
  */

@@ -14,7 +14,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
-import { useGoogleAuth, signInWithGoogleToken } from '../lib/oauth';
+import { useGoogleAuth, signInWithGoogleToken, signInWithApple } from '../lib/oauth';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { useUser } from '../context/userContext';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../App';
@@ -58,7 +59,26 @@ const LogIn = ({ navigation }: Props) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [socialLoading, setSocialLoading] = useState<'google' | 'guest' | null>(null);
+  const [socialLoading, setSocialLoading] = useState<'google' | 'guest' | 'apple' | null>(null);
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  useEffect(() => { AppleAuthentication.isAvailableAsync().then(setAppleAvailable).catch(() => setAppleAvailable(false)); }, []);
+
+  const handleAppleLogin = async () => {
+    if (socialLoading || loading) return;
+    setSocialLoading('apple');
+    setErrorMessage('');
+    try {
+      const result = await signInWithApple();
+      if (result.success) {
+        if (result.needsProfile) navigation.navigate('Picture', { fromSignup: true });
+        else navigation.navigate('BottomTabs');
+      } else if (result.error) {
+        setErrorMessage(result.error);
+      }
+    } finally {
+      setSocialLoading(null);
+    }
+  };
   const [errorMessage, setErrorMessage] = useState('');
   const { signInAsGuest } = useUser();
 
@@ -268,6 +288,17 @@ const LogIn = ({ navigation }: Props) => {
                 <Text style={styles.dividerText}>or continue with</Text>
                 <View style={styles.dividerLine} />
               </View>
+
+              {/* Sign in with Apple (Apple's own button, required next to Google sign-in) */}
+              {appleAvailable && (
+                <AppleAuthentication.AppleAuthenticationButton
+                  buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                  buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+                  cornerRadius={24}
+                  style={{ width: '100%', height: 48, marginBottom: 12, opacity: socialLoading === 'apple' ? 0.6 : 1 }}
+                  onPress={handleAppleLogin}
+                />
+              )}
 
               {/* Social Login Buttons */}
               <View style={styles.socialButtonsContainer}>

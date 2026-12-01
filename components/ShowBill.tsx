@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
+import { safeBack } from '../utils/navigation';
 import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT } from '../utils/slidePanel';
 import {
   StyleSheet,
@@ -1033,7 +1034,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
         />
         <ShowSpotHeader 
           showBackButton={true}
-          onBackPress={() => navigation.goBack()}
+          onBackPress={() => safeBack(navigation)}
           onNotificationPress={() => {
             console.log('Notification pressed');
           }}
@@ -1059,7 +1060,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
         />
         <ShowSpotHeader 
           showBackButton={true}
-          onBackPress={() => navigation.goBack()}
+          onBackPress={() => safeBack(navigation)}
           onNotificationPress={() => {
             console.log('Notification pressed');
           }}
@@ -1227,7 +1228,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
         />
         <ShowSpotHeader 
           showBackButton={true}
-          onBackPress={() => navigation.goBack()}
+          onBackPress={() => safeBack(navigation)}
           onNotificationPress={() => {
             console.log('Notification pressed');
           }}

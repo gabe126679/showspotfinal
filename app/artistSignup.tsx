@@ -58,7 +58,7 @@ const ArtistSignup = () => {
 
       if (updateError) throw updateError;
 
-      (navigation as any).navigate('ArtistPicture', { artist_id: artistID });
+      (navigation as any).replace('ArtistPicture', { artist_id: artistID });
     } catch (err) {
       console.error('Artist Signup Error:', err);
       Alert.alert('Error', 'Could not create artist profile');

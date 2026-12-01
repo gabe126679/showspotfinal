@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { supabase } from '../lib/supabase';
 import PhotoGridUploader from '../components/PhotoGridUploader';
+import { finishTo } from '../utils/navigation';
 
 export default function BandPicture({ route, navigation }: any) {
   const band_id: string = route?.params?.band_id;
@@ -43,7 +44,7 @@ export default function BandPicture({ route, navigation }: any) {
           .eq('band_id', band_id);
         if (error) throw error;
       }}
-      onDone={() => navigation.navigate('BandPublicProfile', { band_id })}
+      onDone={() => finishTo(navigation, 'BandPublicProfile', { band_id })}
       onSkip={leave}
     />
   );

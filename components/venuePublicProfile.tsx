@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
+import { safeBack } from '../utils/navigation';
 import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT } from '../utils/slidePanel';
 import {
   StyleSheet,
@@ -672,7 +673,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
         />
         <ShowSpotHeader 
           showBackButton={true}
-          onBackPress={() => navigation.goBack()}
+          onBackPress={() => safeBack(navigation)}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}
@@ -698,7 +699,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
         />
         <ShowSpotHeader 
           showBackButton={true}
-          onBackPress={() => navigation.goBack()}
+          onBackPress={() => safeBack(navigation)}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}
@@ -730,7 +731,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
         />
         <ShowSpotHeader 
           showBackButton={true}
-          onBackPress={() => navigation.goBack()}
+          onBackPress={() => safeBack(navigation)}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}

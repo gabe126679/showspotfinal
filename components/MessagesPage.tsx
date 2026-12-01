@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { safeBack } from '../utils/navigation';
 import {
   View,
   Text,
@@ -475,7 +476,7 @@ const MessagesPage: React.FC = () => {
         />
         <ShowSpotHeader
           showBackButton={true}
-          onBackPress={() => navigation.goBack()}
+          onBackPress={() => safeBack(navigation)}
         />
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#fff" />
@@ -496,7 +497,7 @@ const MessagesPage: React.FC = () => {
         <>
           <ShowSpotHeader
             showBackButton={true}
-            onBackPress={() => navigation.goBack()}
+            onBackPress={() => safeBack(navigation)}
           />
           
           

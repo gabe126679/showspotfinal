@@ -132,7 +132,7 @@ const VenueSignup = () => {
 
       if (updateError) throw updateError;
 
-      (navigation as any).navigate('VenuePicture', { venue_id: venueID });
+      (navigation as any).replace('VenuePicture', { venue_id: venueID });
     } catch (err) {
       console.error('Venue Signup Error:', err);
       Alert.alert('Error', 'Could not create venue profile.');

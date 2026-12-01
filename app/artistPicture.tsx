@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { supabase } from '../lib/supabase';
 import PhotoGridUploader from '../components/PhotoGridUploader';
+import { goHome } from '../utils/navigation';
 
 export default function ArtistPicture({ route, navigation }: any) {
   const [folder, setFolder] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export default function ArtistPicture({ route, navigation }: any) {
           .eq('spotter_id', userId);
         if (error) throw error;
       }}
-      onDone={() => navigation.navigate('BottomTabs')}
+      onDone={() => goHome(navigation)}
       onSkip={leave}
     />
   );

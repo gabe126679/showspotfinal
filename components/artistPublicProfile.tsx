@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
+import { safeBack } from '../utils/navigation';
 import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT } from '../utils/slidePanel';
 import {
   StyleSheet,
@@ -1358,7 +1359,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         />
         <ShowSpotHeader 
           showBackButton={true}
-          onBackPress={() => navigation.goBack()}
+          onBackPress={() => safeBack(navigation)}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}
@@ -1384,7 +1385,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
         />
         <ShowSpotHeader 
           showBackButton={true}
-          onBackPress={() => navigation.goBack()}
+          onBackPress={() => safeBack(navigation)}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}
@@ -1413,7 +1414,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
       <View style={[styles.headerContainer, headerBoxStyle]}>
         <ShowSpotHeader 
           showBackButton={true}
-          onBackPress={() => navigation.goBack()}
+          onBackPress={() => safeBack(navigation)}
           onNotificationPress={() => {
             navigation.navigate('NotificationsPage');
           }}

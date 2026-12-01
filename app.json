@@ -2,7 +2,7 @@
   "expo": {
     "name": "ShowSpot",
     "slug": "showspot",
-    "version": "1.0.10",
+    "version": "1.0.11",
     "scheme": "showspot",
     "orientation": "portrait",
     "icon": "./assets/showspoticon.png",

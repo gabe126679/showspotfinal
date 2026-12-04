@@ -409,10 +409,13 @@ async function checkout(req: Request, body: any) {
 
 // Issue tickets for a paid Checkout Session exactly once (called on return and from the webhook).
 async function fulfill(sessionId: string, account: string) {
+  const { data: soldSong } = await admin.from("song_orders").select("song_id").eq("session_id", sessionId).maybeSingle();
+  if (soldSong) return { song_id: soldSong.song_id, owned: true };
   const { data: existing } = await admin.from("web_orders").select("*").eq("session_id", sessionId).maybeSingle();
   if (existing?.codes?.length) return { codes: existing.codes, emailed: true };
   const session = await stripeV1("GET", `/v1/checkout/sessions/${sessionId}`, undefined, account);
   if (session.payment_status !== "paid") return { pending: true };
+  if (session.metadata?.showspot_kind === "song") return await fulfillSong(session, account);
   const showId = session.metadata?.showspot_show_id;
   const { data: show } = await admin.from("web_shows").select("*").eq("show_id", showId).maybeSingle();
   if (!show) throw new Error("Show missing for paid session " + sessionId);
@@ -462,8 +465,239 @@ async function stripeWebhook(req: Request) {
   if (evt.type === "account.updated") {
     const { data: v } = await admin.from("venues").select("*").eq("stripe_account_id", evt.account).maybeSingle();
     if (v) { try { await refreshChargesEnabled(v); } catch (e) { console.error(e); } }
+    const { data: a } = await admin.from("artists").select("*").eq("stripe_account_id", evt.account).maybeSingle();
+    if (a) { try { await refreshArtistCharges(a); } catch (e) { console.error(e); } }
   }
   return new Response("ok", { status: 200 });
+}
+
+// ---------- Song sales (the artist, or the band's creator, is the seller) ----------
+// The artist gets exactly their price. The buyer pays price + ShowSpot's flat fee + Stripe's fee on top.
+const STRIPE_PCT = 0.029, STRIPE_FIXED_CENTS = 30;
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+
+async function appConfig<T>(key: string, fallback: T): Promise<T> {
+  const { data } = await admin.from("app_config").select("value").eq("key", key).maybeSingle();
+  return (data?.value ?? fallback) as T;
+}
+function songPriceCents(song: any) {
+  const n = Number(song?.song_price);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0;
+}
+function songBuyerTotal(priceCents: number, feeCents: number) {
+  return Math.ceil((priceCents + feeCents + STRIPE_FIXED_CENTS) / (1 - STRIPE_PCT));
+}
+function publicUrl(bucket: string, path?: string | null) {
+  if (!path) return null;
+  return path.startsWith("http") ? path : `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${path}`;
+}
+async function songSeller(song: any) {
+  let artistId: string | null = null, display: string | null = null;
+  if (song.band_id) {
+    const { data: b } = await admin.from("bands").select("band_creator, band_name").eq("band_id", song.band_id).maybeSingle();
+    artistId = b?.band_creator ?? null; display = b?.band_name ?? null;
+  } else artistId = song.artist_id ?? null;
+  if (!artistId) return { artist: null, display };
+  const { data: a } = await admin.from("artists").select("*").eq("artist_id", artistId).maybeSingle();
+  return { artist: a ?? null, display: display ?? a?.artist_name ?? "Artist" };
+}
+async function refreshArtistCharges(artist: any) {
+  if (!artist?.stripe_account_id) return false;
+  const acct = await stripeV1("GET", `/v1/accounts/${artist.stripe_account_id}`);
+  const enabled = acct?.charges_enabled === true;
+  if (enabled !== artist.stripe_charges_enabled) {
+    await admin.from("artists").update({ stripe_charges_enabled: enabled }).eq("artist_id", artist.artist_id);
+  }
+  return enabled;
+}
+async function userOwnsSong(userId: string, song: any) {
+  const { data: o } = await admin.from("song_orders").select("session_id").eq("song_id", song.song_id).eq("buyer_id", userId).limit(1);
+  if (o?.length) return true;
+  if (song.spotter_id === userId || song.uploader_id === userId) return true;
+  const { data: mine } = await admin.from("artists").select("artist_id").eq("spotter_id", userId);
+  const ids = (mine ?? []).map((a: any) => a.artist_id);
+  if (ids.includes(song.artist_id)) return true;
+  if (song.band_id) {
+    const { data: b } = await admin.from("bands").select("band_members").eq("band_id", song.band_id).maybeSingle();
+    if ((b?.band_members ?? []).some((m: string) => ids.includes(m))) return true;
+  }
+  return false;
+}
+
+async function songInfo(req: Request, body: any) {
+  const id = String(body.song_id ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Song not found" }, 404);
+  const { data: song } = await admin.from("songs").select("*").eq("song_id", id).eq("song_status", "active").maybeSingle();
+  if (!song) return json({ error: "Song not found" }, 404);
+  const { artist, display } = await songSeller(song);
+  const price = songPriceCents(song);
+  const fee = Number(await appConfig("song_platform_fee_cents", 50));
+  const forSale = (await appConfig("songs_for_sale", true)) === true && price > 0;
+  const user = await userFromAuthHeader(req);
+  return json({
+    song: {
+      id: song.song_id, title: song.song_title, kind: song.song_kind ?? "song", artist: display,
+      image_url: publicUrl("song-images", song.song_image), preview_url: publicUrl("songs", song.song_file),
+      price_cents: price,
+    },
+    for_sale: forSale,
+    seller_ready: !!(artist?.stripe_account_id && artist?.stripe_charges_enabled),
+    fee_cents: fee,
+    buyer_total_cents: price > 0 ? songBuyerTotal(price, fee) : 0,
+    preview_seconds: Number(await appConfig("song_preview_seconds", 30)),
+    owned: user ? await userOwnsSong(user.id, song) : false,
+    signed_in_email: user?.email ?? null,
+  });
+}
+
+async function songCheckout(req: Request, body: any) {
+  if (!STRIPE_KEY) return json({ error: "Song sales open soon." }, 503);
+  const id = String(body.song_id ?? "");
+  const { data: song } = await admin.from("songs").select("*").eq("song_id", id).eq("song_status", "active").maybeSingle();
+  if (!song) return json({ error: "Song not found" }, 404);
+  const price = songPriceCents(song);
+  if (price <= 0) return json({ error: "This song is free. Listen in the ShowSpot app." }, 400);
+  if ((await appConfig("songs_for_sale", true)) !== true) return json({ error: "Song sales open soon." }, 400);
+  const { artist, display } = await songSeller(song);
+  if (!artist?.stripe_account_id) return json({ error: "This artist hasn't set up payments yet." }, 400);
+  if (!artist.stripe_charges_enabled && !(await refreshArtistCharges(artist))) return json({ error: "This artist hasn't finished setting up payments yet." }, 400);
+
+  const user = await userFromAuthHeader(req);
+  const email = String(user?.email ?? body.email ?? "").trim().toLowerCase();
+  const name = String(body.name ?? user?.user_metadata?.full_name ?? "").trim().slice(0, 80);
+  if (!emailOk(email)) return json({ error: "Enter a valid email." }, 400);
+  if (!name) return json({ error: "Enter your name." }, 400);
+  const knownId = user?.id ?? (await findUserIdByEmail(email));
+  if (knownId && (await userOwnsSong(knownId, song))) return json({ error: "You already own this song. Open it in the ShowSpot app." }, 400);
+
+  const fee = Number(await appConfig("song_platform_fee_cents", 50));
+  const total = songBuyerTotal(price, fee);
+  const origin = String(body.origin ?? SITE).replace(/\/$/, "");
+  const session = await stripeV1("POST", "/v1/checkout/sessions", {
+    mode: "payment",
+    customer_email: email,
+    line_items: [
+      { quantity: 1, price_data: { currency: "usd", unit_amount: price, product_data: { name: `${song.song_title} by ${display}`, description: "Song on ShowSpot" } } },
+      { quantity: 1, price_data: { currency: "usd", unit_amount: total - price, product_data: { name: "Service fee", description: "ShowSpot and payment processing" } } },
+    ],
+    payment_intent_data: {
+      application_fee_amount: fee,
+      metadata: { showspot_kind: "song", showspot_song_id: song.song_id, buyer_name: name },
+    },
+    metadata: {
+      showspot_kind: "song", showspot_song_id: song.song_id, buyer_name: name, buyer_user_id: user?.id ?? "",
+      artist_amount: price, platform_fee: fee,
+    },
+    success_url: `${origin}/order/{CHECKOUT_SESSION_ID}?song=${encodeURIComponent(song.song_id)}`,
+    cancel_url: `${origin}/song/${song.song_id}?canceled=1`,
+    expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
+  }, artist.stripe_account_id);
+  return json({ url: session.url });
+}
+
+async function fulfillSong(session: any, account: string) {
+  const songId = session.metadata?.showspot_song_id;
+  const { data: song } = await admin.from("songs").select("*").eq("song_id", songId).maybeSingle();
+  if (!song) throw new Error("Song missing for paid session " + session.id);
+  const { artist, display } = await songSeller(song);
+  if (artist?.stripe_account_id !== account) throw new Error("Account mismatch for song session " + session.id);
+  const email = String(session.customer_details?.email ?? session.customer_email ?? "").toLowerCase();
+  const name = session.metadata?.buyer_name || session.customer_details?.name || email;
+  const buyerId = await resolvePurchaser(session.metadata?.buyer_user_id || null, name, email);
+  const { error } = await admin.from("song_orders").insert({
+    session_id: session.id, song_id: song.song_id, buyer_id: buyerId, buyer_email: email,
+    amount_total: session.amount_total, artist_amount: Number(session.metadata?.artist_amount ?? 0),
+    platform_fee: Number(session.metadata?.platform_fee ?? 0), stripe_account_id: account,
+  });
+  if (error && !String(error.message).includes("duplicate")) throw error;
+  if (!error && buyerId) {
+    // put it in the buyer's ShowSpot library (the app reads songs.song_purchasers)
+    const list: any[] = Array.isArray(song.song_purchasers) ? song.song_purchasers : [];
+    if (!list.some((p) => p?.song_purchaser === buyerId)) {
+      const entry = {
+        song_purchaser: buyerId, song_price: (Number(session.metadata?.artist_amount ?? 0) / 100).toFixed(2), song_id: song.song_id,
+        song_title: song.song_title, song_type: song.band_id ? "band" : "artist", song_artist: song.band_id ?? song.artist_id,
+        song_file: song.song_file, song_image: song.song_image, purchase_date: new Date().toISOString(), purchase_type: "paid",
+        artist_name: song.band_id ? undefined : display, band_name: song.band_id ? display : undefined, stripe_session_id: session.id,
+      };
+      const { error: libErr } = await admin.from("songs").update({ song_purchasers: [...list, entry] }).eq("song_id", song.song_id);
+      if (libErr) console.error("library add", libErr);
+    }
+  }
+  if (!error && RESEND_KEY && emailOk(email)) {
+    const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:auto;color:#14122e">
+      <p style="font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#6b6894;margin:0">ShowSpot receipt</p>
+      <h1 style="font-size:24px;margin:6px 0 4px">${esc(song.song_title)}</h1>
+      <p style="margin:0 0 14px">by ${esc(display ?? "")}</p>
+      <p>Thanks for supporting the artist. The full song is now unlocked in the ShowSpot app. Sign in with <b>${esc(email)}</b> to listen.</p>
+      <p style="font-size:13px;color:#6b6894">Total paid: $${(session.amount_total / 100).toFixed(2)}</p></div>`;
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${RESEND_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: FROM, to: [email], subject: `You bought "${song.song_title}" on ShowSpot`, html }),
+    }).catch((e) => console.error("song receipt", e));
+  }
+  return { song_id: song.song_id, owned: true, title: song.song_title, artist: display };
+}
+
+async function songClaim(body: any) {
+  if (!STRIPE_KEY) return json({ error: "Payments aren't set up yet." }, 503);
+  const { data: song } = await admin.from("songs").select("*").eq("song_id", String(body.song_id ?? "")).maybeSingle();
+  if (!song) return json({ error: "Song not found" }, 404);
+  const { artist } = await songSeller(song);
+  if (!artist?.stripe_account_id) return json({ error: "Song isn't for sale" }, 400);
+  return json(await fulfill(String(body.session_id ?? ""), artist.stripe_account_id));
+}
+
+// Artists (and band creators) connect Stripe to get paid for songs
+async function ownedArtist(userId: string, artistId?: string) {
+  let q = admin.from("artists").select("*").eq("spotter_id", userId);
+  if (artistId) q = q.eq("artist_id", artistId);
+  const { data } = await q.order("created_at").limit(1);
+  return data?.[0] ?? null;
+}
+async function artistConnectOnboard(req: Request, body: any) {
+  if (!STRIPE_KEY) return json({ error: "Payments aren't set up yet." }, 503);
+  const user = await userFromAuthHeader(req);
+  if (!user) return json({ error: "Log in first" }, 401);
+  const artist = await ownedArtist(user.id, body.artist_id);
+  if (!artist) return json({ error: "Create your artist profile in the ShowSpot app first." }, 403);
+  let acctId = artist.stripe_account_id as string | null;
+  if (!acctId) {
+    const acct = await stripeV1("POST", "/v1/accounts", {
+      country: "US",
+      email: user.email,
+      business_profile: { name: artist.artist_name ?? undefined, mcc: "7929", product_description: "Music sold to fans through ShowSpot" },
+      controller: { fees: { payer: "account" }, losses: { payments: "stripe" }, stripe_dashboard: { type: "full" } },
+      capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
+      metadata: { showspot_artist_id: artist.artist_id },
+    });
+    acctId = acct.id;
+    await admin.from("artists").update({ stripe_account_id: acctId }).eq("artist_id", artist.artist_id);
+  }
+  const back = String(body.return_url ?? `${SITE}/artist`);
+  const link = await stripeV1("POST", "/v1/account_links", {
+    account: acctId, type: "account_onboarding", refresh_url: back, return_url: back,
+    collection_options: { fields: "currently_due" },
+  });
+  return json({ url: link.url });
+}
+async function artistConnectStatus(req: Request) {
+  const user = await userFromAuthHeader(req);
+  if (!user) return json({ error: "Log in first" }, 401);
+  const artist = await ownedArtist(user.id);
+  if (!artist) return json({ artist: null });
+  let enabled = artist.stripe_charges_enabled;
+  if (STRIPE_KEY && artist.stripe_account_id) { try { enabled = await refreshArtistCharges(artist); } catch (e) { console.error(e); } }
+  const { data: bands } = await admin.from("bands").select("band_name").eq("band_creator", artist.artist_id);
+  return json({
+    artist: { artist_id: artist.artist_id, artist_name: artist.artist_name },
+    bands_paid_here: (bands ?? []).map((b: any) => b.band_name),
+    payments_configured: !!STRIPE_KEY,
+    connected: !!artist.stripe_account_id,
+    charges_enabled: enabled,
+    dashboard_url: artist.stripe_account_id ? `https://dashboard.stripe.com/${artist.stripe_account_id}` : null,
+  });
 }
 
 // ---------- Venues and shows created from the website ----------
@@ -777,6 +1011,11 @@ Deno.serve(async (req) => {
       case "extract-flyer": return await extractFlyer(req, body);
       case "band-invite-emails": return await bandInviteEmails(req, body);
       case "lineup-emails": return await lineupEmails(req, body);
+      case "song-info": return await songInfo(req, body);
+      case "song-checkout": return await songCheckout(req, body);
+      case "song-claim": return await songClaim(body);
+      case "artist-connect-onboard": return await artistConnectOnboard(req, body);
+      case "artist-connect-status": return await artistConnectStatus(req);
       default: return json({ error: "Unknown action" }, 400);
     }
   } catch (e) {

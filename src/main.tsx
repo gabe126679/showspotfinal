@@ -10,6 +10,8 @@ import FlyerPage from "./pages/FlyerPage";
 import Account from "./pages/Account";
 import VenuePage from "./pages/VenuePage";
 import OrderPage from "./pages/OrderPage";
+import SongPage from "./pages/SongPage";
+import ArtistPage from "./pages/ArtistPage";
 import { Privacy, Support, Terms } from "./pages/Legal";
 
 function Shell() {
@@ -20,7 +22,7 @@ function Shell() {
       {!bare && (
         <nav className="nav">
           <Link to="/" className="brand"><img src="/icon.png" alt="" /> ShowSpot</Link>
-          <span className="nav-links"><NavLink to="/venue" className="nav-link">Venues</NavLink><NavLink to="/account" className="nav-link">Your tickets</NavLink></span>
+          <span className="nav-links"><NavLink to="/artist" className="nav-link">Artists</NavLink><NavLink to="/venue" className="nav-link">Venues</NavLink><NavLink to="/account" className="nav-link">Your tickets</NavLink></span>
         </nav>
       )}
       <main>
@@ -33,6 +35,8 @@ function Shell() {
           <Route path="/account" element={<Account />} />
           <Route path="/venue" element={<VenuePage />} />
           <Route path="/order/:sessionId" element={<OrderPage />} />
+          <Route path="/song/:id" element={<SongPage />} />
+          <Route path="/artist" element={<ArtistPage />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/privacy-policy" element={<Privacy />} />
           <Route path="/support" element={<Support />} />

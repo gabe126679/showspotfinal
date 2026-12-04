@@ -4,7 +4,7 @@ import { ActionSheetIOS, Alert, Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
 
 export type SafetyTarget = {
-  type: 'artist' | 'band' | 'venue' | 'show' | 'song' | 'message' | 'spotter';
+  type: 'artist' | 'band' | 'venue' | 'show' | 'song' | 'message' | 'spotter' | 'doc';
   id: string;
   name?: string;
 };

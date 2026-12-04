@@ -37,6 +37,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { supabase } from '../lib/supabase';
 import { notificationService } from '../services/notificationService';
+import DocUploadForm from './DocUploadForm';
 import SongUploadForm from './SongUploadForm';
 import { ToastManager } from './Toast';
 import { colors, fonts, spacing, borderRadius } from '../lib/theme';
@@ -96,6 +97,7 @@ const Create = () => {
   const [currentFlow, setCurrentFlow] = useState<'selection' | 'band_wizard' | 'show_wizard'>('selection');
   // Song / sample upload sheet (null = closed)
   const [uploadKind, setUploadKind] = useState<'song' | 'sample' | null>(null);
+  const [docKind, setDocKind] = useState<'script' | 'score' | null>(null);
   
   // Band formation states
   const [bandName, setBandName] = useState('');
@@ -875,6 +877,48 @@ const Create = () => {
                 <Text style={styles.optionTitle}>Upload a Sample</Text>
                 <Text style={styles.optionDescription}>
                   A short clip of your music, usually 1 to 2 minutes
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.optionCard}
+              onPress={() => setDocKind('score')}
+              activeOpacity={0.75}
+            >
+              <LinearGradient
+                colors={[colors.primary.magenta, colors.primary.purple]}
+                style={styles.optionIconBadge}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              >
+                <Ionicons name="musical-notes-outline" size={24} color="#fff" />
+              </LinearGradient>
+              <View style={styles.optionTextGroup}>
+                <Text style={styles.optionTitle}>Upload a Score</Text>
+                <Text style={styles.optionDescription}>
+                  Sheet music, tabs or Guitar Pro files. Free or paid
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.optionCard}
+              onPress={() => setDocKind('script')}
+              activeOpacity={0.75}
+            >
+              <LinearGradient
+                colors={[colors.primary.magenta, colors.primary.purple]}
+                style={styles.optionIconBadge}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              >
+                <Ionicons name="document-text-outline" size={24} color="#fff" />
+              </LinearGradient>
+              <View style={styles.optionTextGroup}>
+                <Text style={styles.optionTitle}>Upload a Script</Text>
+                <Text style={styles.optionDescription}>
+                  Lyrics, poetry, short stories or screenplays as a PDF
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
@@ -1786,6 +1830,12 @@ const Create = () => {
         kind={uploadKind ?? 'song'}
         artistData={currentArtist}
         onClose={() => setUploadKind(null)}
+      />
+      <DocUploadForm
+        visible={docKind !== null}
+        kind={docKind ?? 'score'}
+        artistData={currentArtist}
+        onClose={() => setDocKind(null)}
       />
     </SafeAreaView>
   );

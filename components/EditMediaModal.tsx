@@ -12,7 +12,8 @@ import { buyerTotalCents, fmtCents } from '../utils/webCheckout';
 
 export type EditTarget =
   | { kind: 'song'; id: string; title: string; image?: string | null; price?: string | number | null; isSample?: boolean }
-  | { kind: 'album'; id: string; title: string; image?: string | null };
+  | { kind: 'album'; id: string; title: string; image?: string | null }
+  | { kind: 'doc'; id: string; title: string; image?: string | null; price?: string | number | null; docKind: 'script' | 'score' };
 
 type Props = {
   target: EditTarget | null;
@@ -33,13 +34,15 @@ export default function EditMediaModal({ target, onClose, onSaved }: Props) {
   useEffect(() => {
     if (!target) return;
     setTitle(target.title ?? '');
-    setPrice(target.kind === 'song' ? String(Number(target.price ?? 0) || 0) : '');
+    setPrice(target.kind === 'song' || target.kind === 'doc' ? String(Number((target as any).price ?? 0) || 0) : '');
     setPicked(null);
   }, [target]);
 
   if (!target) return null;
-  const isSong = target.kind === 'song';
-  const noun = target.kind === 'album' ? 'album' : (target as any).isSample ? 'sample' : 'song';
+  const isDoc = target.kind === 'doc';
+  // Songs, samples and scores have a price; scripts and albums don't
+  const isSong = target.kind === 'song' || (isDoc && (target as any).docKind === 'score');
+  const noun = target.kind === 'album' ? 'album' : isDoc ? (target as any).docKind : (target as any).isSample ? 'sample' : 'song';
   const priceNum = Number(price.replace('$', '').trim() || 0);
 
   const pick = async () => {
@@ -68,7 +71,9 @@ export default function EditMediaModal({ target, onClose, onSaved }: Props) {
         await uploadLocalFile('song-images', path, picked, `image/${ext === 'jpg' ? 'jpeg' : ext}`);
         image = target.kind === 'album' ? supabase.storage.from('song-images').getPublicUrl(path).data.publicUrl : path;
       }
-      const { error } = isSong
+      const { error } = isDoc
+        ? await supabase.rpc('update_my_doc', { p_doc_id: target.id, p_title: t, p_image: image ?? null, p_price: isSong ? priceNum : null })
+        : isSong
         ? await supabase.rpc('update_my_song', { p_song_id: target.id, p_title: t, p_image: image ?? null, p_price: priceNum })
         : await supabase.rpc('update_my_album', { p_album_id: target.id, p_title: t, p_image: image ?? null });
       if (error) throw error;
@@ -103,8 +108,8 @@ export default function EditMediaModal({ target, onClose, onSaved }: Props) {
               <TextInput value={price} onChangeText={setPrice} style={styles.input} keyboardType="decimal-pad" placeholder="0" placeholderTextColor="#999" />
               <Text style={styles.hint}>
                 {priceNum > 0
-                  ? `You get $${priceNum.toFixed(2)}. Fans pay ${fmtCents(buyerTotalCents(priceNum))} with the service fee. Free songs play in full; paid songs play a 30-second preview until bought.`
-                  : 'Free: anyone can stream the whole song.'}
+                  ? `You get $${priceNum.toFixed(2)}. Fans pay ${fmtCents(buyerTotalCents(priceNum))} with the service fee.${isDoc ? '' : ' Free songs play in full; paid songs play a 30-second preview until bought.'}`
+                  : isDoc ? 'Free: anyone can open and download it.' : 'Free: anyone can stream the whole song.'}
               </Text>
             </>
           )}

@@ -1,4 +1,4 @@
-// Browse what artists have put on ShowSpot, by shelf: Songs, Samples (Shorts and Scripts coming).
+// Browse what artists have put on ShowSpot, by shelf: Songs, Samples, Scripts, Scores (Shorts coming).
 // Same chip style as the Search tab. Tapping a row plays it through the shared music player.
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Image, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
@@ -9,14 +9,18 @@ import { openSafetyMenu, getBlockedIds } from '../utils/safety';
 import { supabase } from '../lib/supabase';
 import { colors, fonts, spacing, borderRadius } from '../lib/theme';
 import { useMusicPlayer, Song } from './player';
+import DocSheet from './DocSheet';
+import { type Doc, DOC_COLUMNS, docImageUrl, docPrice, withNames } from '../utils/docs';
 
-type Shelf = 'song' | 'sample' | 'short' | 'script';
+type Shelf = 'song' | 'sample' | 'script' | 'score' | 'short';
 const SHELVES: { key: Shelf; label: string; ready: boolean }[] = [
   { key: 'song', label: 'Songs', ready: true },
   { key: 'sample', label: 'Samples', ready: true },
+  { key: 'script', label: 'Scripts', ready: true },
+  { key: 'score', label: 'Scores', ready: true },
   { key: 'short', label: 'Shorts', ready: false },
-  { key: 'script', label: 'Scripts', ready: false },
 ];
+const isDocShelf = (s: Shelf): s is 'script' | 'score' => s === 'script' || s === 'score';
 
 const imageUrl = (path?: string | null) => {
   if (!path) return 'https://showspot.albanyfirst.org/icon.png';
@@ -29,6 +33,8 @@ export default function MediaLibrary({ title }: { title?: string }) {
   const [shelf, setShelf] = useState<Shelf>('song');
   const [items, setItems] = useState<Song[]>([]);
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const [openDoc, setOpenDoc] = useState<Doc | null>(null);
   const [loading, setLoading] = useState(false);
   const [myId, setMyId] = useState<string | null>(null);
   useEffect(() => {
@@ -36,6 +42,25 @@ export default function MediaLibrary({ title }: { title?: string }) {
   }, []);
 
   const load = useCallback(async (kind: Shelf) => {
+    if (isDocShelf(kind)) {
+      setLoading(true);
+      try {
+        const { data, error } = await supabase.from('docs').select(DOC_COLUMNS)
+          .eq('doc_kind', kind).eq('doc_status', 'active')
+          .order('created_at', { ascending: false }).limit(50);
+        if (error) throw error;
+        const blocked = await getBlockedIds();
+        const rows = ((data || []) as Doc[]).filter(r =>
+          !blocked.has(String(r.artist_id)) && !blocked.has(String(r.band_id)) && !blocked.has(String(r.uploader_id)));
+        setDocs(await withNames(rows));
+      } catch (e) {
+        console.error('Docs load failed:', e);
+        setDocs([]);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
     if (kind !== 'song' && kind !== 'sample') { setItems([]); return; }
     setLoading(true);
     try {
@@ -97,6 +122,36 @@ export default function MediaLibrary({ title }: { title?: string }) {
         <Text style={styles.empty}>{current.label} are coming soon.</Text>
       ) : loading ? (
         <ActivityIndicator color={colors.primary.magenta} style={{ marginTop: spacing.xl }} />
+      ) : isDocShelf(shelf) ? (
+        docs.length === 0 ? (
+          <Text style={styles.empty}>No {current.label.toLowerCase()} yet. Artists can add them from the Create tab.</Text>
+        ) : docs.map(d => {
+          const p = docPrice(d);
+          const art = docImageUrl(d.image);
+          return (
+            <TouchableOpacity
+              key={d.doc_id}
+              style={styles.row}
+              onPress={() => setOpenDoc(d)}
+              onLongPress={() => openSafetyMenu({ type: 'doc', id: d.doc_id, name: d.title }, () => load(shelf))}
+              delayLongPress={400}
+              activeOpacity={0.8}
+            >
+              {art ? <Image source={{ uri: art }} style={styles.art} /> : (
+                <View style={[styles.art, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary.purple }]}>
+                  <Ionicons name={d.doc_kind === 'script' ? 'document-text-outline' : 'musical-notes-outline'} size={22} color="#fff" />
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle} numberOfLines={1}>{d.title}</Text>
+                <Text style={styles.rowSub} numberOfLines={1}>
+                  {d.band_name || d.artist_name || 'ShowSpot artist'} · {p > 0 ? `$${p.toFixed(2)}` : 'Free'}{d.extra_path ? ' · Guitar Pro' : ''}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.primary.magenta} style={{ paddingHorizontal: spacing.sm }} />
+            </TouchableOpacity>
+          );
+        })
       ) : items.length === 0 ? (
         <Text style={styles.empty}>
           No {current.label.toLowerCase()} yet. Artists can add them from the Create tab.
@@ -147,6 +202,17 @@ export default function MediaLibrary({ title }: { title?: string }) {
           );
         })
       )}
+      <DocSheet
+        doc={openDoc}
+        isMine={!!myId && openDoc?.uploader_id === myId}
+        onClose={() => setOpenDoc(null)}
+        onChanged={(d) => {
+          if (!openDoc) return;
+          const id = openDoc.doc_id;
+          setDocs(prev => d ? prev.map(x => x.doc_id === id ? { ...x, ...d } : x) : prev.filter(x => x.doc_id !== id));
+          if (d) setOpenDoc(o => o ? { ...o, ...d } : o);
+        }}
+      />
       <EditMediaModal
         target={editTarget}
         onClose={() => setEditTarget(null)}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, createContext, useContext } from "react";
+import { Ionicons } from '@expo/vector-icons';
 import {
   ActivityIndicator,
   View,
@@ -30,6 +31,7 @@ import PlaylistModal from './PlaylistModal';
 import EmptyState from './EmptyState';
 import MediaLibrary from './MediaLibrary';
 import { ToastManager } from './Toast';
+import { isPreviewOnly, loadSongSales, refreshOwnedSongs, songSales, onOwnedSongsChange, ownsSong, openSongCheckout, buyerTotalCents, fmtCents } from '../utils/webCheckout';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -72,6 +74,9 @@ interface MusicPlayerContextType {
   toggleRepeat: () => void;
   progress: number;
   duration: number;
+  /** The current song is paid and not owned: it stops after previewSeconds */
+  isPreview: boolean;
+  previewSeconds: number;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | null>(null);
@@ -235,6 +240,19 @@ class NativeAudioPlayer {
     this.player?.play();
   }
 
+  /** Show title / artist / artwork with play-pause on the lock screen and in Control Center */
+  setNowPlaying(metadata: { title?: string; artist?: string; artworkUrl?: string }) {
+    try {
+      this.player?.setActiveForLockScreen(true, metadata, { showSeekForward: false, showSeekBackward: false });
+    } catch (e) {
+      console.warn('Lock screen controls unavailable:', e);
+    }
+  }
+
+  clearNowPlaying() {
+    try { this.player?.clearLockScreenControls(); } catch { /* ignore */ }
+  }
+
   pause(): void {
     this.player?.pause();
   }
@@ -290,6 +308,25 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const isRepeatOnRef = useRef(isRepeatOn);
   const currentUrlRef = useRef('');
   const nextSongRef = useRef<() => void>(() => {});
+  // Paid songs the user hasn't bought play a short preview
+  const [isPreview, setIsPreview] = useState(false);
+  const previewLimitRef = useRef(0); // seconds; 0 = full song
+  const previewEndedRef = useRef(false);
+  const currentSongRef = useRef<Song | null>(null);
+
+  useEffect(() => {
+    loadSongSales();
+    refreshOwnedSongs();
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') refreshOwnedSongs();
+    });
+    // Bought it while it was playing as a preview: let it play in full from here
+    const off = onOwnedSongsChange(() => {
+      const cur = currentSongRef.current;
+      if (cur && previewLimitRef.current && ownsSong(cur.song_id)) { previewLimitRef.current = 0; setIsPreview(false); }
+    });
+    return () => { data.subscription.unsubscribe(); off(); };
+  }, []);
 
   useEffect(() => {
     isRepeatOnRef.current = isRepeatOn;
@@ -301,10 +338,12 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       playerRef.current = new WebAudioPlayer();
     } else {
       // Allow playback even when the iOS silent switch is enabled
+      // Keep playing when the phone locks or the app is in the background (Apple 2.5.4),
+      // with lock-screen controls. Lock-screen controls require 'doNotMix'.
       setAudioModeAsync({
         playsInSilentMode: true,
-        shouldPlayInBackground: false,
-        interruptionMode: 'duckOthers',
+        shouldPlayInBackground: true,
+        interruptionMode: 'doNotMix',
         allowsRecording: false,
       }).catch((error) => console.warn('Failed to set audio mode:', error));
 
@@ -313,8 +352,18 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     playerRef.current.setEventHandlers(
       (currentTime, duration) => {
+        const limit = previewLimitRef.current;
+        if (limit && currentTime >= limit) {
+          if (!previewEndedRef.current) {
+            previewEndedRef.current = true;
+            playerRef.current?.stop();
+            setProgress(0);
+            ToastManager.info(`That was a ${limit}-second preview. Tap Buy to get the full song.`);
+          }
+          return;
+        }
         setProgress(currentTime * 1000); // Convert to milliseconds
-        setDuration(duration * 1000); // Convert to milliseconds
+        setDuration((limit ? Math.min(duration, limit) : duration) * 1000); // Convert to milliseconds
       },
       () => {
         // Song ended
@@ -343,7 +392,11 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         setIsLoading(false);
+        currentSongRef.current = null;
+        previewLimitRef.current = 0;
+        setIsPreview(false);
         playerRef.current?.stop();
+        if (playerRef.current instanceof NativeAudioPlayer) playerRef.current.clearNowPlaying();
         currentUrlRef.current = '';
         setIsPlaying(false);
         setCurrentSong(null);
@@ -439,6 +492,12 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       console.log('Setting audio URL:', audioUrl);
       currentUrlRef.current = audioUrl;
 
+      await loadSongSales();
+      const preview = isPreviewOnly(song);
+      previewLimitRef.current = preview ? songSales().previewSeconds : 0;
+      previewEndedRef.current = false;
+      setIsPreview(preview);
+      currentSongRef.current = song;
       setCurrentSong(song);
       setProgress(0);
       
@@ -451,6 +510,13 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
       // Start playback
       if (playerRef.current) {
         await playerRef.current.loadAndPlay(audioUrl);
+        if (playerRef.current instanceof NativeAudioPlayer) {
+          playerRef.current.setNowPlaying({
+            title: song.song_title,
+            artist: (song.song_type === 'band' ? (song.band_name || song.artist_name) : (song.artist_name || song.band_name)) || 'ShowSpot',
+            artworkUrl: getImageUrl(song.song_image) || undefined,
+          });
+        }
       }
 
       isTransitioningRef.current = false;
@@ -529,6 +595,8 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     toggleRepeat,
     progress,
     duration,
+    isPreview,
+    previewSeconds: songSales().previewSeconds,
   };
 
   return (
@@ -562,7 +630,15 @@ const Player = () => {
     toggleRepeat,
     progress,
     duration,
+    isPreview,
+    previewSeconds,
   } = useMusicPlayer();
+  const [buying, setBuying] = useState(false);
+  const buyCurrent = async () => {
+    if (!currentSong || buying) return;
+    setBuying(true);
+    try { await openSongCheckout(currentSong.song_id); } finally { setBuying(false); }
+  };
 
   const [showPlaylistModal, setShowPlaylistModal] = useState(false);
   const [showOptionsModal, setShowOptionsModal] = useState(false);
@@ -886,6 +962,16 @@ const Player = () => {
               <Text style={styles.viewArtistText}>View Artist</Text>
               <Text style={styles.viewArtistArrow}>›</Text>
             </TouchableOpacity>
+
+          {isPreview && (
+            <TouchableOpacity activeOpacity={0.85} onPress={buyCurrent} disabled={buying} style={styles.previewBuyWrap}>
+              <LinearGradient colors={['#ff00ff', '#8b00ff', '#2a2882']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.previewBuyButton}>
+                <Text style={styles.previewBuyText}>
+                  {buying ? 'Opening…' : `${previewSeconds}-sec preview · Buy full song ${fmtCents(buyerTotalCents(currentSong.song_price))}`}
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={styles.progressContainer}>
@@ -1033,7 +1119,7 @@ const Player = () => {
               onPress={navigateToArtistProfile}
             >
               <View style={styles.optionIconContainer}>
-                <Text style={styles.optionIcon}>👤</Text>
+                <Ionicons name="person-outline" size={20} color="#2a2882" />
               </View>
               <View style={styles.optionTextContainer}>
                 <Text style={styles.optionTitle}>
@@ -1050,7 +1136,7 @@ const Player = () => {
               onPress={handleAddToPlaylist}
             >
               <View style={styles.optionIconContainer}>
-                <Text style={styles.optionIcon}>➕</Text>
+                <Ionicons name="add" size={22} color="#2a2882" />
               </View>
               <View style={styles.optionTextContainer}>
                 <Text style={styles.optionTitle}>Add to Playlist</Text>
@@ -1080,6 +1166,9 @@ const Player = () => {
 };
 
 const styles = StyleSheet.create({
+  previewBuyWrap: { marginTop: 12, alignSelf: 'center' },
+  previewBuyButton: { borderRadius: 999, paddingVertical: 10, paddingHorizontal: 18 },
+  previewBuyText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   container: {
     flex: 1,
     backgroundColor: "#0a0a0f",

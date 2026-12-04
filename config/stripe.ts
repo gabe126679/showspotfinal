@@ -13,6 +13,10 @@
 // IS_TEST_MODE below is set to false.
 export const PAYMENTS_LIVE = false;
 
+// Songs are sold on the ShowSpot website (Stripe Checkout on the artist's own Stripe account),
+// opened from the app. The server switch is app_config.songs_for_sale.
+export const SONG_SALES_LIVE = true;
+
 // Stripe configuration - using test keys for development
 export const STRIPE_CONFIG = {
   // Test mode public key

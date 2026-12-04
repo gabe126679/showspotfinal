@@ -1031,7 +1031,7 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
                   {(notification.notification_type === 'venue_show_acceptance' || 
                     (notification.notification_type === 'general' && notification.notification_data?.notification_subtype === 'show_activated')) && (
                     <View style={styles.showBillLink}>
-                      <Text style={styles.showBillLinkText}>👆 Tap to view show bill</Text>
+                      <Text style={styles.showBillLinkText}>Tap to view show bill</Text>
                     </View>
                   )}
                   
@@ -1077,7 +1077,7 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
                           style={styles.previewButton}
                           onPress={() => handleSongPreview(notification)}
                         >
-                          <Text style={styles.previewButtonText}>▶️ Preview Song</Text>
+                          <Text style={styles.previewButtonText}>Preview song</Text>
                         </TouchableOpacity>
                       )}
                       

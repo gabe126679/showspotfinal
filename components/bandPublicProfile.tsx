@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { safeBack } from '../utils/navigation';
-import { PAYMENTS_LIVE } from '../config/stripe';
+import { PAYMENTS_LIVE, SONG_SALES_LIVE } from '../config/stripe';
 import { openSafetyMenu } from '../utils/safety';
 import { publicPanelMetrics, PANEL_ROW_HEIGHT, headerBoxStyle, imageMarginTop, PANEL_HEADER_MIN_HEIGHT, usePeekFill } from '../utils/slidePanel';
 import {
@@ -29,6 +29,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
+import EditMediaModal, { type EditTarget } from './EditMediaModal';
 import { confirmDeleteSong, confirmDeleteAlbum } from '../utils/deleteMedia';
 import { LinearGradient } from "expo-linear-gradient";
 import { useMusicPlayer, Song } from "./player";
@@ -131,6 +132,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
   // Members added by name who haven't joined ShowSpot (or confirmed) yet
   const [invitedMembers, setInvitedMembers] = useState<{ invite_id: string; invite_name: string; invite_role: string | null }[]>([]);
   const [songs, setSongs] = useState<Song[]>([]);
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [albums, setAlbums] = useState<Album[]>([]);
   const [backliningShows, setBackliningShows] = useState<any[]>([]);
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -854,7 +856,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
         </View>
         <View style={styles.songPriceSection}>
           <Text style={styles.songPrice}>${song.song_price}</Text>
-          {song.song_status === 'active' && (PAYMENTS_LIVE || Number(song.song_price) === 0) && (
+          {song.song_status === 'active' && (SONG_SALES_LIVE || PAYMENTS_LIVE || Number(song.song_price) === 0) && (
             <TouchableOpacity
               style={styles.songPurchaseButton}
               onPress={() => handlePaymentAction('song', song)}
@@ -865,13 +867,20 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
         </View>
       </View>
       {(isOwner || isBandMember) && (
+        <><TouchableOpacity
+          style={styles.songDeleteButton}
+          hitSlop={8}
+          onPress={() => setEditTarget({ kind: 'song', id: song.song_id, title: song.song_title, image: song.song_image, price: song.song_price, isSample: (song as any).song_kind === 'sample' })}
+        >
+          <Ionicons name="create-outline" size={16} color="#2a2882" />
+        </TouchableOpacity>
         <TouchableOpacity
           style={styles.songDeleteButton}
           hitSlop={8}
           onPress={() => confirmDeleteSong(song as any, () => setSongs(prev => prev.filter(x => x.song_id !== song.song_id)))}
         >
           <Ionicons name="trash-outline" size={16} color="#c0392b" />
-        </TouchableOpacity>
+        </TouchableOpacity></>
       )}
       <TouchableOpacity
         style={styles.playButton}
@@ -1253,6 +1262,12 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
                           </TouchableOpacity>
                         )}
                         {(isOwner || isBandMember) && (
+                          <><TouchableOpacity
+                            style={styles.albumEditImageButton}
+                            onPress={(e) => { e.stopPropagation(); setEditTarget({ kind: 'album', id: album.album_id, title: album.album_title, image: album.album_image }); }}
+                          >
+                            <Ionicons name="create-outline" size={14} color="#fff" />
+                          </TouchableOpacity>
                           <TouchableOpacity
                             style={styles.albumEditImageButton}
                             onPress={(e) => {
@@ -1261,7 +1276,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
                             }}
                           >
                             <Ionicons name="trash-outline" size={14} color="#fff" />
-                          </TouchableOpacity>
+                          </TouchableOpacity></>
                         )}
                         {album.album_status === 'active' && (PAYMENTS_LIVE || Number(album.album_price) === 0) && (
                           <TouchableOpacity
@@ -1852,6 +1867,15 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
       />
 
       {/* Song Purchase Modal */}
+      <EditMediaModal
+        target={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSaved={(c) => {
+          if (!editTarget) return;
+          if (editTarget.kind === 'song') setSongs((prev: any[]) => prev.map((x: any) => x.song_id === editTarget.id ? { ...x, song_title: c.title, song_image: c.image ?? x.song_image, song_price: c.price ?? x.song_price } : x));
+          else setAlbums((prev: any[]) => prev.map((x: any) => x.album_id === editTarget.id ? { ...x, album_title: c.title, album_image: c.image ?? x.album_image } : x));
+        }}
+      />
       <SongPurchaseModal
         visible={showSongModal}
         onClose={() => setShowSongModal(false)}

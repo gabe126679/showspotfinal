@@ -123,9 +123,7 @@ const AlbumImageUploadModal: React.FC<AlbumImageUploadModalProps> = ({
 
       // Update album with new image
       const { error: updateError } = await supabase
-        .from('albums')
-        .update({ album_image: publicUrlData.publicUrl })
-        .eq('album_id', albumId);
+        .rpc('update_my_album', { p_album_id: albumId, p_title: null, p_image: publicUrlData.publicUrl });
 
       if (updateError) {
         throw updateError;

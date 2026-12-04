@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import {
   TouchableOpacity,
   Text,
@@ -172,7 +173,7 @@ const ShowVoteButton: React.FC<ShowVoteButtonProps> = ({
           pointerEvents="none"
         >
           <View style={styles.checkCircle}>
-            <Text style={styles.checkMark}>✓</Text>
+            <Ionicons name="checkmark" size={18} color="#fff" />
           </View>
         </Animated.View>
       </View>

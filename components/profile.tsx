@@ -25,6 +25,8 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
+import { openArtistPayouts, openWebPage } from '../utils/webCheckout';
+import EditMediaModal, { type EditTarget } from './EditMediaModal';
 import { confirmDeleteSong, confirmDeleteAlbum } from '../utils/deleteMedia';
 import { unblockAll } from '../utils/safety';
 import { LinearGradient } from "expo-linear-gradient";
@@ -214,6 +216,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
 
   // Songs data
   const [songs, setSongs] = useState<Song[]>([]);
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
 
   // Bands data
   const [bands, setBands] = useState<any[]>([]);
@@ -1202,13 +1205,20 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
         <Text style={styles.songPrice}>${song.song_price}</Text>
       </View>
       {activeProfile !== 'spotter' && (
+        <><TouchableOpacity
+          style={styles.songDeleteButton}
+          hitSlop={8}
+          onPress={() => setEditTarget({ kind: 'song', id: song.song_id, title: song.song_title, image: song.song_image, price: song.song_price, isSample: (song as any).song_kind === 'sample' })}
+        >
+          <Ionicons name="create-outline" size={16} color="#2a2882" />
+        </TouchableOpacity>
         <TouchableOpacity
           style={styles.songDeleteButton}
           hitSlop={8}
           onPress={() => confirmDeleteSong(song as any, () => setSongs(prev => prev.filter(x => x.song_id !== song.song_id)))}
         >
           <Ionicons name="trash-outline" size={16} color="#c0392b" />
-        </TouchableOpacity>
+        </TouchableOpacity></>
       )}
       <TouchableOpacity
         style={styles.playButton}
@@ -1560,7 +1570,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
             style={styles.venueToolsButton}
             onPress={() => Linking.openURL('https://showspot.albanyfirst.org/venue')}
           >
-            <Text style={styles.venueToolsTitle}>🎟  Your shows & ticket sales</Text>
+            <Text style={styles.venueToolsTitle}>Your shows & ticket sales</Text>
             <Text style={styles.venueToolsSub}>Post shows, flyers & QR codes, guest list, door check-in, payouts</Text>
           </TouchableOpacity>
         )}
@@ -2196,6 +2206,13 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                               <TouchableOpacity
                                 style={styles.songDeleteButton}
                                 hitSlop={8}
+                                onPress={(e) => { e.stopPropagation(); setEditTarget({ kind: 'album', id: album.album_id, title: album.album_title, image: album.album_image }); }}
+                              >
+                                <Ionicons name="create-outline" size={16} color="#2a2882" />
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                style={styles.songDeleteButton}
+                                hitSlop={8}
                                 onPress={(e) => {
                                   e.stopPropagation();
                                   confirmDeleteAlbum(album, () => setAlbums(prev => prev.filter(a => a.album_id !== album.album_id)));
@@ -2317,7 +2334,10 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                                 </View>
                               </View>
                             )}
-                            <Text style={styles.payoutDisclaimer}>Cashout coming soon in beta</Text>
+                            <TouchableOpacity style={styles.getPaidButton} onPress={() => openArtistPayouts()}>
+                              <Text style={styles.getPaidButtonText}>Get paid for your songs</Text>
+                            </TouchableOpacity>
+                            <Text style={styles.payoutDisclaimer}>Fans buy your paid songs on the ShowSpot website. You keep your full price; it goes straight to your bank through Stripe.</Text>
                           </View>
                         </>
                       ) : activeProfile === 'venue' ? (
@@ -2358,7 +2378,10 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                                 </View>
                               </View>
                             )}
-                            <Text style={styles.payoutDisclaimer}>Cashout coming soon in beta</Text>
+                            <TouchableOpacity style={styles.getPaidButton} onPress={() => openWebPage('/venue')}>
+                              <Text style={styles.getPaidButtonText}>Sell tickets and get paid</Text>
+                            </TouchableOpacity>
+                            <Text style={styles.payoutDisclaimer}>Ticket sales go straight to your bank through Stripe.</Text>
                           </View>
                         </>
                       ) : (
@@ -2611,6 +2634,15 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
       />
 
       {/* QR Code Modal */}
+      <EditMediaModal
+        target={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSaved={(c) => {
+          if (!editTarget) return;
+          if (editTarget.kind === 'song') setSongs((prev: any[]) => prev.map((x: any) => x.song_id === editTarget.id ? { ...x, song_title: c.title, song_image: c.image ?? x.song_image, song_price: c.price ?? x.song_price } : x));
+          else setAlbums((prev: any[]) => prev.map((x: any) => x.album_id === editTarget.id ? { ...x, album_title: c.title, album_image: c.image ?? x.album_image } : x));
+        }}
+      />
       <QRCodeModal
         visible={showQRModal}
         onClose={() => setShowQRModal(false)}
@@ -2655,6 +2687,8 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
 };
 
 const styles = StyleSheet.create({
+  getPaidButton: { backgroundColor: '#ff00ff', borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16, alignSelf: 'flex-start', marginTop: 12, marginBottom: 6 },
+  getPaidButtonText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   container: {
     flex: 1,
     backgroundColor: "#fff",

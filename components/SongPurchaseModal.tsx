@@ -17,7 +17,8 @@ import { supabase } from '../lib/supabase';
 import { songPurchaseService } from '../services/songPurchaseService';
 import { useUser } from '../context/userContext';
 import AuthPromptModal from './AuthPromptModal';
-import { PAYMENTS_LIVE } from '../config/stripe';
+import { SONG_SALES_LIVE } from '../config/stripe';
+import { openSongCheckout, ownsSong, refreshOwnedSongs, buyerTotalCents, fmtCents, loadSongSales } from '../utils/webCheckout';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -60,6 +61,7 @@ const SongPurchaseModal: React.FC<SongPurchaseModalProps> = ({
         return;
       }
       getCurrentUser();
+      loadSongSales();
       checkIfAlreadyPurchased();
     }
   }, [visible, songData, isGuest, user]);
@@ -90,16 +92,9 @@ const SongPurchaseModal: React.FC<SongPurchaseModalProps> = ({
   };
 
   const checkIfAlreadyPurchased = async () => {
-    if (!songData || !currentUser) return;
-
-    try {
-      const result = await songPurchaseService.hasUserPurchasedSong(songData.song_id, currentUser.id);
-      if (result.success) {
-        setAlreadyPurchased(result.hasPurchased || false);
-      }
-    } catch (error) {
-      console.error('Error checking purchase status:', error);
-    }
+    if (!songData) return;
+    await refreshOwnedSongs();
+    setAlreadyPurchased(ownsSong(songData.song_id));
   };
 
   const handleFreeSongAdd = async () => {
@@ -147,55 +142,21 @@ const SongPurchaseModal: React.FC<SongPurchaseModalProps> = ({
   };
 
   const handlePaidSongPurchase = async () => {
-    if (!songData || !currentUser) return;
-
-    // For now, simulate paid purchase since Stripe is commented out
-    Alert.alert(
-      'Purchase Song',
-      `Purchase "${songData.song_title}" by ${songData.artist_name || songData.band_name} for $${songData.song_price}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Purchase',
-          onPress: async () => {
-            setLoading(true);
-            try {
-              // Simulate payment - in production, integrate with Stripe
-              const mockPaymentIntentId = `pi_test_${Date.now()}`;
-              
-              const result = await songPurchaseService.purchasePaidSong(
-                songData,
-                currentUser.id,
-                mockPaymentIntentId
-              );
-              
-              if (result.success) {
-                Alert.alert(
-                  'Purchase Successful!',
-                  `"${songData.song_title}" has been purchased and added to your library. You can find it in your profile under "Purchased Songs".`,
-                  [
-                    {
-                      text: 'OK',
-                      onPress: () => {
-                        onPurchaseSuccess();
-                        onClose();
-                      },
-                    },
-                  ]
-                );
-              } else {
-                Alert.alert('Error', result.error || 'Failed to purchase song');
-              }
-            } catch (error) {
-              console.error('Error purchasing song:', error);
-              Alert.alert('Error', 'Something went wrong with your purchase');
-            } finally {
-              setLoading(false);
-            }
-          },
-        },
-      ]
-    );
+    if (!songData) return;
+    setLoading(true);
+    try {
+      await openSongCheckout(songData.song_id);
+      if (ownsSong(songData.song_id)) {
+        setAlreadyPurchased(true);
+        onPurchaseSuccess();
+        Alert.alert('Thanks for supporting the artist!', `"${songData.song_title}" is unlocked. It's in your library and plays in full.`);
+      }
+    } catch (error) {
+      console.error('Error opening checkout:', error);
+      Alert.alert('Error', "Couldn't open checkout. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Don't render modal if songData is null
@@ -237,7 +198,7 @@ const SongPurchaseModal: React.FC<SongPurchaseModalProps> = ({
                   by {displayName}
                 </Text>
                 <Text style={styles.songType}>
-                  {songData.song_type === 'band' ? '🎸 Band' : '🎤 Artist'}
+                  {songData.song_type === 'band' ? 'Band' : 'Artist'}
                 </Text>
                 {!isFree && (
                   <Text style={styles.priceText}>${songData.song_price}</Text>
@@ -248,7 +209,7 @@ const SongPurchaseModal: React.FC<SongPurchaseModalProps> = ({
             {alreadyPurchased ? (
               <View style={styles.alreadyPurchasedContainer}>
                 <Text style={styles.alreadyPurchasedText}>
-                  ✅ You already own this song
+                  You own this song
                 </Text>
                 <TouchableOpacity
                   style={styles.cancelButton}
@@ -259,7 +220,12 @@ const SongPurchaseModal: React.FC<SongPurchaseModalProps> = ({
               </View>
             ) : (
               <View style={styles.buttonContainer}>
-                {!isFree && !PAYMENTS_LIVE ? (
+                {!isFree && SONG_SALES_LIVE && (
+                  <Text style={styles.feeNote}>
+                    {displayName} gets the full ${songData.song_price}. A small service fee is added at checkout, which opens securely on the ShowSpot website.
+                  </Text>
+                )}
+                {!isFree && !SONG_SALES_LIVE ? (
                   <View style={[styles.purchaseButton, styles.disabledButton]}>
                     <Text style={styles.purchaseButtonText}>
                       Purchases Coming Soon
@@ -279,7 +245,7 @@ const SongPurchaseModal: React.FC<SongPurchaseModalProps> = ({
                       <ActivityIndicator color="#fff" />
                     ) : (
                       <Text style={styles.purchaseButtonText}>
-                        {isFree ? 'Add to Library' : `Purchase for $${songData.song_price}`}
+                        {isFree ? 'Add to Library' : `Buy · ${fmtCents(buyerTotalCents(songData.song_price))}`}
                       </Text>
                     )}
                   </TouchableOpacity>
@@ -302,6 +268,7 @@ const SongPurchaseModal: React.FC<SongPurchaseModalProps> = ({
 };
 
 const styles = StyleSheet.create({
+  feeNote: { color: 'rgba(255,255,255,0.85)', fontSize: 12, textAlign: 'center', marginBottom: 10, lineHeight: 17 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',

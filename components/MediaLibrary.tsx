@@ -2,6 +2,7 @@
 // Same chip style as the Search tab. Tapping a row plays it through the shared music player.
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Image, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
+import EditMediaModal, { type EditTarget } from './EditMediaModal';
 import { confirmDeleteSong } from '../utils/deleteMedia';
 import { Ionicons } from '@expo/vector-icons';
 import { openSafetyMenu, getBlockedIds } from '../utils/safety';
@@ -27,6 +28,7 @@ export default function MediaLibrary({ title }: { title?: string }) {
   const { playSong, currentSong, isLoading } = useMusicPlayer();
   const [shelf, setShelf] = useState<Shelf>('song');
   const [items, setItems] = useState<Song[]>([]);
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [loading, setLoading] = useState(false);
   const [myId, setMyId] = useState<string | null>(null);
   useEffect(() => {
@@ -121,23 +123,38 @@ export default function MediaLibrary({ title }: { title?: string }) {
                 </Text>
               </View>
               {myId && ((item as any).spotter_id === myId || (item as any).uploader_id === myId) && (
+                <><TouchableOpacity
+                  hitSlop={8}
+                  style={{ paddingHorizontal: spacing.sm }}
+                  onPress={() => setEditTarget({ kind: 'song', id: item.song_id, title: item.song_title, image: item.song_image, price: item.song_price, isSample: (item as any).song_kind === 'sample' })}
+                >
+                  <Ionicons name="create-outline" size={18} color="rgba(255,255,255,0.6)" />
+                </TouchableOpacity>
                 <TouchableOpacity
                   hitSlop={8}
                   style={{ paddingHorizontal: spacing.sm }}
                   onPress={() => confirmDeleteSong(item as any, () => setItems(prev => prev.filter(x => x.song_id !== item.song_id)))}
                 >
                   <Ionicons name="trash-outline" size={18} color="rgba(255,255,255,0.6)" />
-                </TouchableOpacity>
+                </TouchableOpacity></>
               )}
               {playing && isLoading ? (
                 <ActivityIndicator color={colors.primary.magenta} style={{ paddingHorizontal: spacing.sm }} />
               ) : (
-                <Text style={styles.play}>{playing ? '♪' : '▶'}</Text>
+                <Ionicons name={playing ? 'volume-high' : 'play'} size={18} color={colors.primary.magenta} style={{ paddingHorizontal: spacing.sm }} />
               )}
             </TouchableOpacity>
           );
         })
       )}
+      <EditMediaModal
+        target={editTarget}
+        onClose={() => setEditTarget(null)}
+        onSaved={(c) => {
+          if (!editTarget) return;
+          if (editTarget.kind === 'song') setItems((prev: any[]) => prev.map((x: any) => x.song_id === editTarget.id ? { ...x, song_title: c.title, song_image: c.image ?? x.song_image, song_price: c.price ?? x.song_price } : x));
+        }}
+      />
     </View>
   );
 }

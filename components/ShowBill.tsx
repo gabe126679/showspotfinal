@@ -33,28 +33,13 @@ import { ticketService } from "../services/ticketService";
 import { backlinesService, BacklineInfo } from "../services/backlinesService";
 import BacklineApplicationModal from "./BacklineApplicationModal";
 import { ToastManager } from './Toast';
-import * as WebBrowser from 'expo-web-browser';
+import { openWebPage } from '../utils/webCheckout';
 import { Ionicons } from '@expo/vector-icons';
 
 const TICKET_SITE = 'https://showspot.albanyfirst.org';
 
 // Open the ticket page signed in: the server gives a one-time code the website trades for its own session.
-async function openTicketPage(slug: string) {
-  let url = `${TICKET_SITE}/s/${slug}`;
-  try {
-    const { data: s } = await supabase.auth.getSession();
-    if (s?.session) {
-      const { data } = await supabase.functions.invoke('web-handoff', { body: {} });
-      const code = (data as any)?.token_hash;
-      if (code) url += `#handoff=${encodeURIComponent(code)}`;
-    }
-  } catch { /* open signed out if the code can't be made */ }
-  await WebBrowser.openBrowserAsync(url, {
-    presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
-    controlsColor: '#ff00ff',
-    toolbarColor: '#2a2882',
-  });
-}
+const openTicketPage = (slug: string) => openWebPage(`/s/${slug}`);
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -1226,7 +1211,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
               styles.backlineStatus,
               { color: backline.backlineStatus === 'active' ? '#28a745' : '#ffc107' }
             ]}>
-              {backline.backlineStatus === 'active' ? 'Active' : 'Pending Consensus'}
+              {backline.backlineStatus === 'active' ? 'Active' : 'Pending'}
             </Text>
           </View>
         </TouchableOpacity>
@@ -1251,7 +1236,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
               </TouchableOpacity>
             )}
             {backline.userHasVoted && (
-              <Text style={styles.votedText}>Voted ✓</Text>
+              <Text style={styles.votedText}>Voted</Text>
             )}
           </View>
         </View>

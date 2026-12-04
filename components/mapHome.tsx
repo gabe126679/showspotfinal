@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
+import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, View, Dimensions, Text, TouchableOpacity, Pressable, StatusBar, ScrollView, Image, Animated, Easing, Linking } from "react-native";
 import MapView, { Marker, Callout } from "react-native-maps";
 import * as Location from "expo-location";
@@ -37,7 +38,7 @@ const VenueIcon = () => (
       />
       {/* Venue building icon */}
       <View style={styles.venueIconText}>
-        <Text style={styles.venueIconEmoji}>🏛️</Text>
+        <Ionicons name="business" size={16} color="#fff" />
       </View>
     </Svg>
   </View>
@@ -625,13 +626,13 @@ const MapHome = () => {
       />
       {error && (
         <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>❌ {error}</Text>
+          <Text style={styles.errorText}>{error}</Text>
         </View>
       )}
       
       {loading && (
         <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>🔍 Loading venues...</Text>
+          <Text style={styles.loadingText}>Loading venues…</Text>
         </View>
       )}
       
@@ -728,7 +729,7 @@ const MapHome = () => {
           style={styles.myLocationButton}
           onPress={handleMyLocationPress}
         >
-          <Text style={styles.myLocationIcon}>📍</Text>
+          <Ionicons name="locate" size={22} color="#2a2882" />
         </TouchableOpacity>
       )}
 

@@ -11,6 +11,7 @@ import Account from "./pages/Account";
 import VenuePage from "./pages/VenuePage";
 import OrderPage from "./pages/OrderPage";
 import SongPage from "./pages/SongPage";
+import ScorePage from "./pages/ScorePage";
 import ArtistPage from "./pages/ArtistPage";
 import { Privacy, Support, Terms } from "./pages/Legal";
 
@@ -36,6 +37,8 @@ function Shell() {
           <Route path="/venue" element={<VenuePage />} />
           <Route path="/order/:sessionId" element={<OrderPage />} />
           <Route path="/song/:id" element={<SongPage />} />
+          <Route path="/score/:id" element={<ScorePage />} />
+          <Route path="/script/:id" element={<ScorePage />} />
           <Route path="/artist" element={<ArtistPage />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/privacy-policy" element={<Privacy />} />

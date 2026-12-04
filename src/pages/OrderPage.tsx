@@ -8,6 +8,8 @@ export default function OrderPage() {
   const [sp] = useSearchParams();
   const slug = sp.get("show") ?? "";
   const songId = sp.get("song") ?? "";
+  const docId = sp.get("doc") ?? "";
+  const [docFiles, setDocFiles] = useState<{ label: string; url: string }[] | null>(null);
   const [songDone, setSongDone] = useState(false);
   const nav = useNavigate();
   const [state, setState] = useState<"working" | "slow" | "error">("working");
@@ -20,9 +22,12 @@ export default function OrderPage() {
       tries++;
       try {
         const r = await api<{ codes?: string[]; emailed?: boolean; pending?: boolean; owned?: boolean }>(
-          songId ? { action: "song-claim", song_id: songId, session_id: sessionId } : { action: "claim", slug, session_id: sessionId });
+          songId ? { action: "song-claim", song_id: songId, session_id: sessionId }
+          : docId ? { action: "doc-claim", doc_id: docId, session_id: sessionId }
+          : { action: "claim", slug, session_id: sessionId });
         if (!alive) return;
         if (songId && r.owned) { setSongDone(true); return; }
+        if (docId && r.owned) { setDocFiles((r as any).files ?? []); return; }
         if (r.codes?.length) {
           const q = new URLSearchParams({ codes: r.codes.join(","), emailed: r.emailed ? "1" : "0" });
           nav(`/t/${r.codes[0]}?${q.toString()}`, { replace: true });
@@ -36,7 +41,16 @@ export default function OrderPage() {
     };
     tick();
     return () => { alive = false; };
-  }, [sessionId, slug, songId, nav]);
+  }, [sessionId, slug, songId, docId, nav]);
+
+  if (docFiles) return (
+    <div className="page narrow center">
+      <h1>Thanks for supporting the artist</h1>
+      <p className="muted">Your score is unlocked. A receipt with a link back to it is on its way to your email.</p>
+      <div className="row center">{docFiles.map((f) => <a key={f.url} className="btn primary" href={f.url}>Download {f.label}</a>)}</div>
+      <p><Link className="link" to={`/score/${docId}`}>Back to the score</Link></p>
+    </div>
+  );
 
   if (songDone) return (
     <div className="page narrow center">
@@ -58,7 +72,7 @@ export default function OrderPage() {
       ) : (
         <>
           <div className="spinner" />
-          <h1>{songId ? "Unlocking your song…" : "Getting your tickets…"}</h1>
+          <h1>{songId ? "Unlocking your song…" : docId ? "Unlocking your score…" : "Getting your tickets…"}</h1>
           <p className="muted">{state === "slow" ? "Payment is still confirming. This can take a minute. You can also close this page; your purchase is saved to your account and emailed to you." : "Confirming your payment."}</p>
         </>
       )}

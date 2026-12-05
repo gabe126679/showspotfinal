@@ -31,6 +31,7 @@ import PlaylistModal from './PlaylistModal';
 import EmptyState from './EmptyState';
 import MediaLibrary from './MediaLibrary';
 import { ToastManager } from './Toast';
+import { stillCredit } from '../utils/stills';
 import { isPreviewOnly, loadSongSales, refreshOwnedSongs, songSales, onOwnedSongsChange, ownsSong, openSongCheckout, buyerTotalCents, fmtCents } from '../utils/webCheckout';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -634,6 +635,15 @@ const Player = () => {
     previewSeconds,
   } = useMusicPlayer();
   const [buying, setBuying] = useState(false);
+  // "Art: <name>" when the song's picture is a Still
+  const [artCredit, setArtCredit] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setArtCredit(null);
+    const sid = (currentSong as any)?.art_still_id;
+    if (sid) stillCredit(sid).then((n) => { if (alive) setArtCredit(n); });
+    return () => { alive = false; };
+  }, [currentSong?.song_id]);
   const buyCurrent = async () => {
     if (!currentSong || buying) return;
     setBuying(true);
@@ -963,6 +973,7 @@ const Player = () => {
               <Text style={styles.viewArtistArrow}>›</Text>
             </TouchableOpacity>
 
+          {artCredit && <Text style={styles.artCredit}>Art: {artCredit}</Text>}
           {isPreview && (
             <TouchableOpacity activeOpacity={0.85} onPress={buyCurrent} disabled={buying} style={styles.previewBuyWrap}>
               <LinearGradient colors={['#ff00ff', '#8b00ff', '#2a2882']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.previewBuyButton}>
@@ -1167,6 +1178,7 @@ const Player = () => {
 
 const styles = StyleSheet.create({
   previewBuyWrap: { marginTop: 12, alignSelf: 'center' },
+  artCredit: { color: 'rgba(255,255,255,0.7)', fontSize: 12, textAlign: 'center', marginTop: 8 },
   previewBuyButton: { borderRadius: 999, paddingVertical: 10, paddingHorizontal: 18 },
   previewBuyText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   container: {

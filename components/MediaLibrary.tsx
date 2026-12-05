@@ -1,4 +1,4 @@
-// Browse what artists have put on ShowSpot, by shelf: Songs, Samples, Scripts, Scores (Shorts coming).
+// Browse what artists have put on ShowSpot, by shelf: Songs, Samples, Scripts, Scores, Stills.
 // Same chip style as the Search tab. Tapping a row plays it through the shared music player.
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Image, ScrollView, ActivityIndicator, StyleSheet } from 'react-native';
@@ -11,14 +11,16 @@ import { colors, fonts, spacing, borderRadius } from '../lib/theme';
 import { useMusicPlayer, Song } from './player';
 import DocSheet from './DocSheet';
 import { type Doc, DOC_COLUMNS, docImageUrl, docPrice, withNames } from '../utils/docs';
+import StillSheet from './StillSheet';
+import { type Still, searchStills, stillUrl } from '../utils/stills';
 
-type Shelf = 'song' | 'sample' | 'script' | 'score' | 'short';
+type Shelf = 'song' | 'sample' | 'script' | 'score' | 'still';
 const SHELVES: { key: Shelf; label: string; ready: boolean }[] = [
   { key: 'song', label: 'Songs', ready: true },
   { key: 'sample', label: 'Samples', ready: true },
   { key: 'script', label: 'Scripts', ready: true },
   { key: 'score', label: 'Scores', ready: true },
-  { key: 'short', label: 'Shorts', ready: false },
+  { key: 'still', label: 'Stills', ready: true },
 ];
 const isDocShelf = (s: Shelf): s is 'script' | 'score' => s === 'script' || s === 'score';
 
@@ -35,6 +37,8 @@ export default function MediaLibrary({ title }: { title?: string }) {
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [openDoc, setOpenDoc] = useState<Doc | null>(null);
+  const [stills, setStills] = useState<Still[]>([]);
+  const [openStill, setOpenStill] = useState<Still | null>(null);
   const [loading, setLoading] = useState(false);
   const [myId, setMyId] = useState<string | null>(null);
   useEffect(() => {
@@ -42,6 +46,20 @@ export default function MediaLibrary({ title }: { title?: string }) {
   }, []);
 
   const load = useCallback(async (kind: Shelf) => {
+    if (kind === 'still') {
+      setLoading(true);
+      try {
+        const blocked = await getBlockedIds();
+        const rows = await searchStills('');
+        setStills(rows.filter(r => !blocked.has(String(r.artist_id)) && !blocked.has(String(r.band_id)) && !blocked.has(String(r.uploader_id))));
+      } catch (e) {
+        console.error('Stills load failed:', e);
+        setStills([]);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
     if (isDocShelf(kind)) {
       setLoading(true);
       try {
@@ -66,7 +84,7 @@ export default function MediaLibrary({ title }: { title?: string }) {
     try {
       const { data, error } = await supabase
         .from('songs')
-        .select('song_id, song_title, song_image, song_file, artist_id, spotter_id, uploader_id, song_price, song_type, band_id, created_at, song_kind')
+        .select('song_id, song_title, song_image, song_file, artist_id, spotter_id, uploader_id, song_price, song_type, band_id, created_at, song_kind, art_still_id')
         .eq('song_kind', kind)
         .eq('song_status', 'active')
         .order('created_at', { ascending: false })
@@ -122,6 +140,26 @@ export default function MediaLibrary({ title }: { title?: string }) {
         <Text style={styles.empty}>{current.label} are coming soon.</Text>
       ) : loading ? (
         <ActivityIndicator color={colors.primary.magenta} style={{ marginTop: spacing.xl }} />
+      ) : shelf === 'still' ? (
+        stills.length === 0 ? (
+          <Text style={styles.empty}>No stills yet. Artists can add them from the Create tab.</Text>
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -3 }}>
+            {stills.map(st => (
+              <TouchableOpacity
+                key={st.still_id}
+                style={{ width: '33.33%', padding: 3 }}
+                onPress={() => setOpenStill(st)}
+                onLongPress={() => openSafetyMenu({ type: 'still', id: st.still_id, name: st.title ?? 'this still' }, () => load(shelf))}
+                delayLongPress={400}
+                activeOpacity={0.85}
+              >
+                <Image source={{ uri: stillUrl(st.image_path)! }} style={{ width: '100%', aspectRatio: 1, borderRadius: 8 }} />
+                <Text style={[styles.rowSub, { fontSize: 11 }]} numberOfLines={1}>{st.credit ?? ''}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )
       ) : isDocShelf(shelf) ? (
         docs.length === 0 ? (
           <Text style={styles.empty}>No {current.label.toLowerCase()} yet. Artists can add them from the Create tab.</Text>
@@ -202,6 +240,17 @@ export default function MediaLibrary({ title }: { title?: string }) {
           );
         })
       )}
+      <StillSheet
+        still={openStill}
+        isMine={!!myId && openStill?.uploader_id === myId}
+        onClose={() => setOpenStill(null)}
+        onChanged={(st) => {
+          if (!openStill) return;
+          const id = openStill.still_id;
+          setStills(prev => st ? prev.map(x => x.still_id === id ? { ...x, ...st } : x) : prev.filter(x => x.still_id !== id));
+          if (st) setOpenStill(o => o ? { ...o, ...st } : o);
+        }}
+      />
       <DocSheet
         doc={openDoc}
         isMine={!!myId && openDoc?.uploader_id === myId}

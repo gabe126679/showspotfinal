@@ -35,6 +35,10 @@ import BacklineApplicationModal from "./BacklineApplicationModal";
 import { ToastManager } from './Toast';
 import { openWebPage } from '../utils/webCheckout';
 import { Ionicons } from '@expo/vector-icons';
+import { Share } from 'react-native';
+import * as LegacyFS from 'expo-file-system/legacy';
+import FlyerMaker, { type FlyerInfo } from './FlyerMaker';
+import { WEB_SITE } from '../utils/webCheckout';
 
 const TICKET_SITE = 'https://showspot.albanyfirst.org';
 
@@ -83,6 +87,10 @@ interface ShowData {
   show_members: ShowMember[];
   show_venue: string;
   show_promoter: string;
+  show_date?: string | null;
+  show_time?: string | null;
+  flyer_image?: string | null;
+  flyer_still_id?: string | null;
   show_backlines: any[];
   show_status: string;
   venue_decision: boolean;
@@ -178,6 +186,8 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
   
   // Ticket page on the website (created automatically when the show goes active)
   const [ticketPage, setTicketPage] = useState<{ slug: string; is_demo: boolean } | null>(null);
+  const [flyerOpen, setFlyerOpen] = useState(false);
+  const [sharingFlyer, setSharingFlyer] = useState(false);
   // Ticket sales data
   const [ticketSalesInfo, setTicketSalesInfo] = useState<{
     ticketsSold: number;
@@ -683,6 +693,41 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
     return count;
   };
 
+  // Flyer: what goes on it, and sharing it (Instagram, Messages…) with the ticket link
+  const canManageShow = isPromoter || isVenueOwner;
+  const flyerInfo = (): FlyerInfo => {
+    const sorted = [...performers].sort((a, b) => (b.is_headliner ? 1 : 0) - (a.is_headliner ? 1 : 0));
+    const head = sorted[0]?.name ?? 'Live music';
+    const date = showData?.show_date || showData?.preferred_date;
+    const time = String(showData?.show_time || showData?.preferred_time || '').slice(0, 5);
+    const d = date ? new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
+    const t = /^\d{2}:\d{2}$/.test(time) ? new Date(`2000-01-01T${time}:00Z`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }) : '';
+    const price = Number(showData?.ticket_price ?? 0);
+    return {
+      show_id: show_id,
+      headliner: head,
+      support: sorted.slice(1).map(p => p.name).filter(Boolean),
+      venue: venueData?.venue_name || showData?.venue_name || 'TBA',
+      when: [d, t].filter(Boolean).join(' · '),
+      price: price > 0 ? `$${price.toFixed(0)}` : 'Free',
+      ticketUrl: ticketPage ? `${WEB_SITE}/s/${ticketPage.slug}` : null,
+    };
+  };
+  const shareSavedFlyer = async () => {
+    if (!showData?.flyer_image) return;
+    setSharingFlyer(true);
+    try {
+      const local = `${LegacyFS.cacheDirectory}flyer_${show_id}.png`;
+      await LegacyFS.downloadAsync(showData.flyer_image, local);
+      const f = flyerInfo();
+      await Share.share({ url: local, message: [`${f.headliner} at ${f.venue}${f.when ? ` · ${f.when}` : ''}`, f.ticketUrl ? `Tickets: ${f.ticketUrl}` : null].filter(Boolean).join('\n') });
+    } catch (e) {
+      console.error('share flyer', e);
+    } finally {
+      setSharingFlyer(false);
+    }
+  };
+
   // Get current show data for display - images from performers + venue
   const getCurrentShowData = () => {
     if (!showData || performers.length === 0) return { name: "Show Bill", images: [], status: 'pending' };
@@ -696,7 +741,8 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
     // Use venueData first, then fallback to showData venue fields
     const currentVenueImage = venueData?.venue_profile_image || showData.venue_profile_image;
 
-    const allImages = currentVenueImage ? [...performerImages, currentVenueImage] : performerImages;
+    const baseImages = currentVenueImage ? [...performerImages, currentVenueImage] : performerImages;
+    const allImages = showData?.flyer_image ? [showData.flyer_image, ...baseImages] : baseImages;
 
     // Just use headliner name, like band/artist profiles - keep it simple
     const headliner = performers.find(p => p.is_headliner);
@@ -1348,6 +1394,19 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
             </TouchableOpacity>
           )}
 
+          {/* Flyer: promoter/venue makes it from a Still; anyone can share a saved one */}
+          {canManageShow ? (
+            <TouchableOpacity activeOpacity={0.85} onPress={() => setFlyerOpen(true)} style={styles.flyerActionButton}>
+              <Ionicons name="images-outline" size={18} color="#fff" />
+              <Text style={styles.flyerActionText}>Flyer</Text>
+            </TouchableOpacity>
+          ) : showData?.flyer_image ? (
+            <TouchableOpacity activeOpacity={0.85} onPress={shareSavedFlyer} disabled={sharingFlyer} style={styles.flyerActionButton}>
+              {sharingFlyer ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="share-outline" size={18} color="#fff" />}
+              <Text style={styles.flyerActionText}>Share</Text>
+            </TouchableOpacity>
+          ) : null}
+
           {/* Vote button for pending shows */}
           {showData?.show_status === 'pending' && (
             <View style={styles.voteActionContainer}>
@@ -1540,6 +1599,15 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
       </Modal>
 
       {/* Backline Application Modal */}
+      {flyerOpen && (
+        <FlyerMaker
+          visible={flyerOpen}
+          info={flyerInfo()}
+          canSave={canManageShow}
+          onClose={() => setFlyerOpen(false)}
+          onSaved={(url, st) => setShowData((prev: any) => prev ? { ...prev, flyer_image: url, flyer_still_id: st.still_id } : prev)}
+        />
+      )}
       <BacklineApplicationModal
         visible={showBacklineModal}
         onClose={() => setShowBacklineModal(false)}
@@ -1708,6 +1776,19 @@ const styles = StyleSheet.create({
     fontFamily: 'Amiko-Regular',
   },
   // Vote action button styles
+  flyerActionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: 'rgba(42,40,130,0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
+    marginBottom: 12,
+  },
+  flyerActionText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   ticketActionShadow: {
     marginBottom: 12,
     borderRadius: 14,

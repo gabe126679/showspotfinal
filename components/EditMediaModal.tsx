@@ -9,6 +9,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../lib/supabase';
 import { uploadLocalFile } from '../utils/uploadFile';
 import { buyerTotalCents, fmtCents } from '../utils/webCheckout';
+import StillPicker from './StillPicker';
+import { type Still, stillUrl } from '../utils/stills';
 
 export type EditTarget =
   | { kind: 'song'; id: string; title: string; image?: string | null; price?: string | number | null; isSample?: boolean }
@@ -30,12 +32,16 @@ export default function EditMediaModal({ target, onClose, onSaved }: Props) {
   const [price, setPrice] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // a Still picked from the library (credited to its artist) instead of a photo
+  const [pickedStill, setPickedStill] = useState<Still | null>(null);
+  const [stillsOpen, setStillsOpen] = useState(false);
 
   useEffect(() => {
     if (!target) return;
     setTitle(target.title ?? '');
     setPrice(target.kind === 'song' || target.kind === 'doc' ? String(Number((target as any).price ?? 0) || 0) : '');
     setPicked(null);
+    setPickedStill(null);
   }, [target]);
 
   if (!target) return null;
@@ -49,7 +55,7 @@ export default function EditMediaModal({ target, onClose, onSaved }: Props) {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) { Alert.alert('Photos access needed', 'Allow ShowSpot to use your photos to change the picture.'); return; }
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images' as any, allowsEditing: true, aspect: [1, 1], quality: 0.8 });
-    if (!r.canceled && r.assets[0]) setPicked(r.assets[0].uri);
+    if (!r.canceled && r.assets[0]) { setPicked(r.assets[0].uri); setPickedStill(null); }
   };
 
   const save = async () => {
@@ -77,6 +83,11 @@ export default function EditMediaModal({ target, onClose, onSaved }: Props) {
         ? await supabase.rpc('update_my_song', { p_song_id: target.id, p_title: t, p_image: image ?? null, p_price: priceNum })
         : await supabase.rpc('update_my_album', { p_album_id: target.id, p_title: t, p_image: image ?? null });
       if (error) throw error;
+      if (pickedStill && (target.kind === 'song' || target.kind === 'album')) {
+        const { data: img, error: useErr } = await supabase.rpc('use_still', { p_still_id: pickedStill.still_id, p_use: target.kind, p_target_id: target.id });
+        if (useErr) throw useErr;
+        image = (img as string) ?? undefined;
+      }
       onSaved({ title: t, image, price: isSong ? priceNum.toFixed(2) : undefined });
       onClose();
     } catch (e: any) {
@@ -86,7 +97,8 @@ export default function EditMediaModal({ target, onClose, onSaved }: Props) {
     }
   };
 
-  const shown = picked ?? imageUri(target.image);
+  const shown = picked ?? (pickedStill ? stillUrl(pickedStill.image_path) : imageUri(target.image));
+  const canUseStills = target.kind === 'song' || target.kind === 'album';
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -98,6 +110,11 @@ export default function EditMediaModal({ target, onClose, onSaved }: Props) {
             {shown ? <Image source={{ uri: shown }} style={styles.image} /> : <View style={[styles.image, styles.imageEmpty]} />}
             <Text style={styles.changePic}>Change picture</Text>
           </TouchableOpacity>
+          {canUseStills && (
+            <TouchableOpacity onPress={() => setStillsOpen(true)} style={{ alignSelf: 'center', marginTop: -4, marginBottom: 10 }}>
+              <Text style={styles.changePic}>{pickedStill ? `Art: ${pickedStill.credit ?? 'artist'} · change` : 'Choose from Stills'}</Text>
+            </TouchableOpacity>
+          )}
 
           <Text style={styles.label}>Title</Text>
           <TextInput value={title} onChangeText={setTitle} style={styles.input} maxLength={120} placeholder="Title" placeholderTextColor="#999" />
@@ -122,6 +139,12 @@ export default function EditMediaModal({ target, onClose, onSaved }: Props) {
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+      <StillPicker
+        visible={stillsOpen}
+        title="Choose art from Stills"
+        onClose={() => setStillsOpen(false)}
+        onPick={(st) => { setPickedStill(st); setPicked(null); setStillsOpen(false); }}
+      />
     </Modal>
   );
 }

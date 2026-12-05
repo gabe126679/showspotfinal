@@ -4,12 +4,12 @@ import { ActionSheetIOS, Alert, Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
 
 export type SafetyTarget = {
-  type: 'artist' | 'band' | 'venue' | 'show' | 'song' | 'message' | 'spotter' | 'doc';
+  type: 'artist' | 'band' | 'venue' | 'show' | 'song' | 'message' | 'spotter' | 'doc' | 'still';
   id: string;
   name?: string;
 };
 
-const REASONS = ['Spam or scam', 'Harassment or hate', 'Sexual content', 'Violence or threats', 'Impersonation or stolen content', 'Something else'];
+const REASONS = ['Spam or scam', 'Harassment or hate', 'Sexual content', 'Violence or threats', 'Stolen or copyrighted art', 'Impersonation or stolen content', 'Something else'];
 
 function pick(title: string, options: string[], destructiveIndex?: number): Promise<number | null> {
   return new Promise((resolve) => {

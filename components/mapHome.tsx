@@ -3,7 +3,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, View, Dimensions, Text, TouchableOpacity, Pressable, StatusBar, ScrollView, Image, Animated, Easing, Linking } from "react-native";
 import MapView, { Marker, Callout } from "react-native-maps";
 import * as Location from "expo-location";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useIsFocused } from "@react-navigation/native";
+import Feed from "./Feed";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../App";
 import { getBlockedIds } from '../utils/safety';
@@ -54,7 +55,8 @@ const MapHome = () => {
   const [mapReady, setMapReady] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
-  const [activeTab, setActiveTab] = useState('V'); // V for Venues (default), S for Shows, A for Artists
+  const [activeTab, setActiveTab] = useState('F'); // F for Feed (default), V for Venues, S for Shows, A for Artists
+  const isFocused = useIsFocused();
   const [shows, setShows] = useState([]);
   const [artists, setArtists] = useState([]);
   const [userVotes, setUserVotes] = useState({});
@@ -639,6 +641,12 @@ const MapHome = () => {
       {/* S/A/V Tabs Overlay - Always visible */}
       <View style={styles.tabsOverlay}>
         <TouchableOpacity
+          style={[styles.tab, activeTab === 'F' && styles.activeTab]}
+          onPress={() => setActiveTab('F')}
+        >
+          <Text style={[styles.tabText, activeTab === 'F' && styles.activeTabText]}>Feed</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           style={[styles.tab, activeTab === 'S' && styles.activeTab]}
           onPress={() => setActiveTab('S')}
         >
@@ -658,8 +666,12 @@ const MapHome = () => {
         </TouchableOpacity>
       </View>
       
-      {/* Map is always rendered in the background */}
-      {region && (
+      {/* Feed: full-screen posts and upcoming shows. Otherwise the map is in the background */}
+      {activeTab === 'F' ? (
+        <View style={{ flex: 1 }}>
+          <Feed active={isFocused && activeTab === 'F'} topInset={60} />
+        </View>
+      ) : region && (
         <View style={styles.mapWrapper}>
           {/* Dark blue overlay to enhance the theme */}
           <View style={styles.mapOverlay} />

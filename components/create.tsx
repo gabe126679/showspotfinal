@@ -39,6 +39,7 @@ import { supabase } from '../lib/supabase';
 import { notificationService } from '../services/notificationService';
 import DocUploadForm from './DocUploadForm';
 import StillUploadForm from './StillUploadForm';
+import PostComposer from './PostComposer';
 import SongUploadForm from './SongUploadForm';
 import { ToastManager } from './Toast';
 import { colors, fonts, spacing, borderRadius } from '../lib/theme';
@@ -100,6 +101,7 @@ const Create = () => {
   const [uploadKind, setUploadKind] = useState<'song' | 'sample' | null>(null);
   const [docKind, setDocKind] = useState<'script' | 'score' | null>(null);
   const [stillOpen, setStillOpen] = useState(false);
+  const [postOpen, setPostOpen] = useState(false);
   
   // Band formation states
   const [bandName, setBandName] = useState('');
@@ -921,6 +923,28 @@ const Create = () => {
                 <Text style={styles.optionTitle}>Upload a Script</Text>
                 <Text style={styles.optionDescription}>
                   Lyrics, poetry, short stories or screenplays as a PDF
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.optionCard}
+              onPress={() => setPostOpen(true)}
+              activeOpacity={0.75}
+            >
+              <LinearGradient
+                colors={[colors.primary.magenta, colors.primary.purple]}
+                style={styles.optionIconBadge}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              >
+                <Ionicons name="sparkles-outline" size={24} color="#fff" />
+              </LinearGradient>
+              <View style={styles.optionTextGroup}>
+                <Text style={styles.optionTitle}>Make a post</Text>
+                <Text style={styles.optionDescription}>
+                  One of your Stills, full screen on the Home feed, with a Sample and a caption
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
@@ -1854,6 +1878,11 @@ const Create = () => {
         kind={uploadKind ?? 'song'}
         artistData={currentArtist}
         onClose={() => setUploadKind(null)}
+      />
+      <PostComposer
+        visible={postOpen}
+        artistData={currentArtist}
+        onClose={() => setPostOpen(false)}
       />
       <StillUploadForm
         visible={stillOpen}

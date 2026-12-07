@@ -18,7 +18,6 @@ import type { RootStackParamList } from '../App';
 import { supabase } from '../lib/supabase';
 import { notificationService } from '../services/notificationService';
 import { albumService } from '../services/albumService';
-import { backlinesService } from '../services/backlinesService';
 import { useMusicPlayer, Song } from './player';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -809,88 +808,30 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
     }
   };
 
-  // Handle backline consensus approval
-  const handleBacklineConsensusApprove = async (notification: Notification) => {
-    try {
-      if (!notification.notification_data?.show_id || !notification.notification_data?.band_id) {
-        Alert.alert('Error', 'Invalid backline consensus notification');
-        return;
-      }
-
+  // Answer a backline slot offer (one member answers for a band). Passing offers it to the next backline.
+  const answerBacklineOffer = async (notification: Notification, accept: boolean) => {
+    const offerId = notification.notification_data?.offer_id;
+    if (!offerId) return;
+    const run = async () => {
       setLoading(true);
-
-      // Update backline consensus via backlinesService
-      const artistId = notification.notification_data.recipient_artist_id || notification.notification_recipient;
-      const result = await backlinesService.updateBacklineConsensus(
-        notification.notification_data.show_id,
-        notification.notification_data.band_id,
-        artistId,
-        true // approved
-      );
-
-      if (!result.success) {
-        Alert.alert('Error', result.error || 'Failed to approve backline');
-        return;
+      try {
+        const { data, error } = await supabase.rpc('answer_backline_offer', { p_offer_id: offerId, p_accept: accept });
+        if (error) throw error;
+        Alert.alert(
+          accept ? (data === 'active' ? 'Show is live!' : "You're on the show") : 'Passed',
+          accept ? "You've taken the open slot. Check the show bill for the details." : "No problem. The slot goes to the next backline."
+        );
+        fetchNotifications();
+      } catch (e: any) {
+        Alert.alert('Error', e?.message || 'Could not answer the offer');
+      } finally {
+        setLoading(false);
       }
-
-      // Mark notification as handled
-      await supabase
-        .from('notifications')
-        .update({ action_required: false, is_read: true })
-        .eq('notification_id', notification.notification_id);
-
-      Alert.alert('Success', 'You have approved the backline request!');
-      
-      // Refresh notifications
-      await fetchNotifications();
-    } catch (error) {
-      console.error('Error approving backline consensus:', error);
-      Alert.alert('Error', 'Could not approve backline');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Handle backline consensus rejection
-  const handleBacklineConsensusReject = async (notification: Notification) => {
-    try {
-      if (!notification.notification_data?.show_id || !notification.notification_data?.band_id) {
-        Alert.alert('Error', 'Invalid backline consensus notification');
-        return;
-      }
-
-      setLoading(true);
-
-      // Update backline consensus via backlinesService
-      const artistId = notification.notification_data.recipient_artist_id || notification.notification_recipient;
-      const result = await backlinesService.updateBacklineConsensus(
-        notification.notification_data.show_id,
-        notification.notification_data.band_id,
-        artistId,
-        false // rejected
-      );
-
-      if (!result.success) {
-        Alert.alert('Error', result.error || 'Failed to reject backline');
-        return;
-      }
-
-      // Mark notification as handled
-      await supabase
-        .from('notifications')
-        .update({ action_required: false, is_read: true })
-        .eq('notification_id', notification.notification_id);
-
-      Alert.alert('Declined', 'You have declined the backline request.');
-      
-      // Refresh notifications
-      await fetchNotifications();
-    } catch (error) {
-      console.error('Error rejecting backline consensus:', error);
-      Alert.alert('Error', 'Could not reject backline');
-    } finally {
-      setLoading(false);
-    }
+    };
+    if (accept) Alert.alert('Take the slot?', 'You\'re agreeing to play this show on its date and time.', [
+      { text: 'Cancel', style: 'cancel' }, { text: 'Take it', onPress: run },
+    ]);
+    else run();
   };
 
   // Handle view show bill
@@ -1187,28 +1128,16 @@ const NotificationsPage: React.FC<NotificationsPageProps> = ({ onClose }) => {
                     </View>
                   )}
 
-                  {/* Band Backline Consensus */}
-                  {(notification.notification_type === 'general' && notification.notification_data?.notification_subtype === 'band_backline_consensus') 
-                    && notification.action_required && (
+                  {/* Backline slot offer: an act dropped out and fans voted this backline to the top */}
+                  {notification.notification_data?.subtype === 'backline_slot_offer' && notification.action_required && (
                     <View style={styles.actionButtons}>
-                      <TouchableOpacity
-                        style={styles.acceptButton}
-                        onPress={() => handleBacklineConsensusApprove(notification)}
-                      >
-                        <Text style={styles.acceptButtonText}>Accept Backline</Text>
+                      <TouchableOpacity style={styles.acceptButton} onPress={() => answerBacklineOffer(notification, true)}>
+                        <Text style={styles.acceptButtonText}>Take the Slot</Text>
                       </TouchableOpacity>
-                      
-                      <TouchableOpacity
-                        style={styles.rejectButton}
-                        onPress={() => handleBacklineConsensusReject(notification)}
-                      >
-                        <Text style={styles.rejectButtonText}>Decline</Text>
+                      <TouchableOpacity style={styles.rejectButton} onPress={() => answerBacklineOffer(notification, false)}>
+                        <Text style={styles.rejectButtonText}>Pass</Text>
                       </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={styles.viewShowButton}
-                        onPress={() => handleViewShow(notification)}
-                      >
+                      <TouchableOpacity style={styles.viewShowButton} onPress={() => handleViewShow(notification)}>
                         <Text style={styles.viewShowButtonText}>View Show Bill</Text>
                       </TouchableOpacity>
                     </View>

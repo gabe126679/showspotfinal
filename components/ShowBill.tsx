@@ -35,7 +35,7 @@ import BacklineApplicationModal from "./BacklineApplicationModal";
 import { ToastManager } from './Toast';
 import { openWebPage } from '../utils/webCheckout';
 import { Ionicons } from '@expo/vector-icons';
-import { Share } from 'react-native';
+import { Share, Alert } from 'react-native';
 import * as LegacyFS from 'expo-file-system/legacy';
 import FlyerMaker, { type FlyerInfo } from './FlyerMaker';
 import { WEB_SITE } from '../utils/webCheckout';
@@ -870,7 +870,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
         return (
           <View style={styles.tabContent}>
             {/* Add Backline Button - only show if user is not on the show and has available options */}
-            {currentUser && !isUserOnShow && hasAvailableBacklineOptions && (
+            {currentUser && !isUserOnShow && hasAvailableBacklineOptions && (showData?.show_status === 'pending' || showData?.show_status === 'active') && (
               <TouchableOpacity
                 style={styles.addBacklineButton}
                 onPress={() => setShowBacklineModal(true)}
@@ -900,7 +900,7 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
                 <Text style={styles.noDataText}>No backlines yet</Text>
                 {!isUserOnShow && (
                   <Text style={styles.backlineHintText}>
-                    Artists and bands can apply to backline this show
+                    Backlines are backup acts. If an act drops out, the top-voted backline is offered the slot.
                   </Text>
                 )}
               </View>
@@ -1162,10 +1162,39 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
   }> = ({ backline, currentUserId, onVote }) => {
     const [artistData, setArtistData] = useState<{ name: string; image?: string } | null>(null);
     const [voting, setVoting] = useState(false);
+    const [isMine, setIsMine] = useState(false);
+    const [removing, setRemoving] = useState(false);
 
     useEffect(() => {
       fetchArtistData();
     }, [backline.backlineArtist]);
+
+    // Is this my backline (I'm the artist, or in the band)?
+    useEffect(() => {
+      if (!currentUserId) return;
+      (async () => {
+        const { data: mine } = await supabase.from('artists').select('artist_id').eq('spotter_id', currentUserId);
+        const ids = (mine || []).map((a: any) => a.artist_id);
+        if (backline.backlineArtistType === 'artist') setIsMine(ids.includes(backline.backlineArtist));
+        else {
+          const { data: b } = await supabase.from('bands').select('band_members').eq('band_id', backline.backlineArtist).maybeSingle();
+          setIsMine(((b?.band_members as string[]) || []).some(m => ids.includes(m)));
+        }
+      })();
+    }, [currentUserId, backline.backlineArtist]);
+
+    const removeIt = () => {
+      Alert.alert(isMine ? 'Withdraw your backline?' : 'Remove this backline?',
+        isMine ? "You won't be offered a slot on this show." : 'They won\'t be offered a slot if an act drops out.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: isMine ? 'Withdraw' : 'Remove', style: 'destructive', onPress: async () => {
+          setRemoving(true);
+          const res = await backlinesService.removeBackline(show_id, backline.backlineArtist);
+          setRemoving(false);
+          if (res.success) onVote(); else ToastManager.error(res.error || 'Could not remove it');
+        } },
+      ]);
+    };
 
     const fetchArtistData = async () => {
       try {
@@ -1253,18 +1282,15 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
             <Text style={styles.backlineType}>
               {backline.backlineArtistType === 'artist' ? 'Solo Artist' : 'Band'}
             </Text>
-            <Text style={[
-              styles.backlineStatus,
-              { color: backline.backlineStatus === 'active' ? '#28a745' : '#ffc107' }
-            ]}>
-              {backline.backlineStatus === 'active' ? 'Active' : 'Pending'}
+            <Text style={[styles.backlineStatus, { color: '#2a2882' }]}>
+              {backline.voteCount === 1 ? '1 fan wants them' : `${backline.voteCount} fans want them`}
             </Text>
           </View>
         </TouchableOpacity>
 
         <View style={styles.backlineActions}>
           <View style={styles.voteSection}>
-            <Text style={styles.voteCount}>{backline.voteCount} votes</Text>
+            <Text style={styles.voteCount}>{backline.voteCount} {backline.voteCount === 1 ? 'vote' : 'votes'}</Text>
             {currentUserId && !backline.userHasVoted && (
               <TouchableOpacity
                 style={[
@@ -1283,6 +1309,13 @@ const ShowBill: React.FC<ShowBillProps> = ({ route }) => {
             )}
             {backline.userHasVoted && (
               <Text style={styles.votedText}>Voted</Text>
+            )}
+            {(isMine || isPromoter || isVenueOwner) && (
+              <TouchableOpacity onPress={removeIt} disabled={removing} style={{ marginLeft: 10 }}>
+                {removing ? <ActivityIndicator size="small" color="#c0392b" /> : (
+                  <Text style={{ color: '#c0392b', fontWeight: '700' }}>{isMine ? 'Withdraw' : 'Remove'}</Text>
+                )}
+              </TouchableOpacity>
             )}
           </View>
         </View>

@@ -1,5 +1,4 @@
 import { supabase } from '../lib/supabase';
-import { notificationService } from './notificationService';
 
 export type BacklineArtistType = 'artist' | 'band';
 
@@ -43,51 +42,6 @@ class BacklinesService {
         throw new Error(`Failed to add backline application: ${error.message}`);
       }
 
-      // Send notifications for band backline applications
-      if (false && backlineArtistType === 'band' && requestingMember) { // band vote retired: backlines are active right away
-        try {
-          // Get current user info
-          const { data: { user } } = await supabase.auth.getUser();
-          if (user) {
-            const requesterName = await notificationService.getUserFullName(user.id);
-            
-            // Get band name and show data
-            const { data: bandData } = await supabase
-              .from('bands')
-              .select('band_name')
-              .eq('band_id', backlineArtist)
-              .single();
-
-            const { data: showData } = await supabase
-              .from('shows')
-              .select('*, venues!inner(venue_name)')
-              .eq('show_id', showId)
-              .single();
-
-            if (bandData && showData) {
-              const notificationData = {
-                band_id: backlineArtist,
-                venue_name: showData.venues?.venue_name || 'Venue',
-                show_date: showData.show_date || showData.show_preferred_date,
-                show_time: showData.show_time || showData.show_preferred_time
-              };
-
-              await notificationService.createBandBacklineConsensusNotification(
-                requestingMember,
-                requesterName,
-                backlineArtist,
-                bandData.band_name,
-                showId,
-                notificationData
-              );
-            }
-          }
-        } catch (notificationError) {
-          console.error('Error sending backline consensus notifications:', notificationError);
-          // Don't fail the backline application if notifications fail
-        }
-      }
-
       return { success: true, data: data };
     } catch (error) {
       console.error('Error adding backline application:', error);
@@ -125,92 +79,11 @@ class BacklinesService {
     }
   }
 
-  async updateBacklineConsensus(
-    showId: string,
-    backlineArtist: string,
-    bandMemberId: string,
-    decision: boolean
-  ): Promise<ServiceResponse<boolean>> {
-    try {
-      const { data, error } = await supabase
-        .rpc('update_backline_consensus', {
-          show_id: showId,
-          backline_artist: backlineArtist,
-          band_member_id: bandMemberId,
-          decision: decision
-        });
-
-      if (error) {
-        throw new Error(`Failed to update backline consensus: ${error.message}`);
-      }
-
-      // Send notifications based on consensus changes
-      try {
-        // Get the updated backline data to check status
-        const { data: updatedBacklines } = await supabase.rpc('get_show_backlines', {
-          show_id: showId
-        });
-
-        const updatedBackline = updatedBacklines?.find((bl: any) => bl.backline_artist === backlineArtist);
-        
-        if (updatedBackline) {
-          // Get show data for notifications
-          const { data: showData } = await supabase
-            .from('shows')
-            .select('*, venues!inner(venue_name)')
-            .eq('show_id', showId)
-            .single();
-
-          // Get band data
-          const { data: bandData } = await supabase
-            .from('bands')
-            .select('band_name')
-            .eq('band_id', backlineArtist)
-            .single();
-
-          if (showData && bandData) {
-            const notificationData = {
-              band_id: backlineArtist,
-              venue_name: showData.venues?.venue_name || 'Venue',
-              show_date: showData.show_date || showData.show_preferred_date,
-              show_time: showData.show_time || showData.show_preferred_time
-            };
-
-            if (updatedBackline.backline_status === 'active') {
-              // All members approved - send approval notifications
-              await notificationService.createBandBacklineApprovedNotifications(
-                showId,
-                backlineArtist,
-                bandData.band_name,
-                notificationData
-              );
-            } else if (!decision) {
-              // Member rejected - notify the original requester
-              const { data: { user } } = await supabase.auth.getUser();
-              if (user) {
-                const rejecterName = await notificationService.getUserFullName(user.id);
-                
-                // Find the original requester from the backline data
-                // This would need to be stored in the backline_requester field
-                // For now, we'll skip individual rejection notifications
-                console.log('Member rejected backline request');
-              }
-            }
-          }
-        }
-      } catch (notificationError) {
-        console.error('Error sending backline consensus notifications:', notificationError);
-        // Don't fail the consensus update if notifications fail
-      }
-
-      return { success: true, data: data };
-    } catch (error) {
-      console.error('Error updating backline consensus:', error);
-      return { 
-        success: false, 
-        error: error instanceof Error ? error.message : 'Unknown error occurred' 
-      };
-    }
+  /** Withdraw your own backline, or (promoter/venue) remove one. */
+  async removeBackline(showId: string, artistId: string): Promise<ServiceResponse<boolean>> {
+    const { error } = await supabase.rpc('remove_backline', { p_show_id: showId, p_artist: artistId });
+    if (error) return { success: false, error: error.message };
+    return { success: true, data: true };
   }
 
   async getShowBacklines(

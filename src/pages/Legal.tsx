@@ -60,7 +60,7 @@ export function Terms() {
   return (
     <div className="page narrow prose">
       <h1>Terms of Service</h1>
-      <p className="muted">Last updated November 29, 2026</p>
+      <p className="muted">Last updated December 7, 2026</p>
       <p>These terms cover your use of ShowSpot (the iPhone app and showspot.albanyfirst.org), run by Albany First in Troy, New York. By using ShowSpot you agree to them.</p>
       <h2>What ShowSpot is</h2>
       <p>ShowSpot is a platform that lets venues and artists list live shows and sell or give away tickets, and lets fans find shows, get tickets, and support artists. ShowSpot is not the organizer of the shows listed on it.</p>
@@ -77,8 +77,25 @@ export function Terms() {
         <li>Only post content you have the rights to.</li>
         <li>To get paid you'll connect a Stripe account and agree to Stripe's terms.</li>
       </ul>
+      <h2>Songs, scores and other purchases</h2>
+      <ul>
+        <li>Songs and scores are sold by the artist (or the band's creator) through Stripe on our website. The artist sets the price and receives it in full; a service fee (ShowSpot's flat 50¢ plus card processing) is added at checkout.</li>
+        <li>What you buy stays unlocked in your ShowSpot account. For refunds, contact the artist or email us.</li>
+      </ul>
+      <h2>Posts, Stills and other content</h2>
+      <ul>
+        <li>You keep ownership of what you upload. You give ShowSpot permission to show it in the app and on our website so others can see, hear and share it.</li>
+        <li>Stills you mark "Free to use with credit" can be used by other ShowSpot members for flyers, covers and song art, always credited to you. You can change that setting or delete a Still at any time.</li>
+        <li>Only upload work you made or have permission to share. Stolen or copied work is removed everywhere it's used.</li>
+      </ul>
+      <h2>Community rules: zero tolerance</h2>
+      <p>ShowSpot has <b>no tolerance for objectionable content or abusive users</b>. Don't post or send anything hateful, harassing, threatening, sexually explicit, violent, illegal, spammy or stolen, and don't impersonate anyone.</p>
+      <ul>
+        <li>Anyone can report a post, Still, song, profile or show, and block the person who posted it. Blocked users' content is hidden from you.</li>
+        <li>We review reports within 24 hours, remove content that breaks these rules, and remove the accounts of people who post it.</li>
+      </ul>
       <h2>Your account</h2>
-      <p>Keep your login secure. Don't use ShowSpot to break the law, harass people, or post content that isn't yours. We may remove content or accounts that do.</p>
+      <p>Keep your login secure. Don't use ShowSpot to break the law, harass people, or post content that isn't yours. You can delete your account at any time from your profile in the app.</p>
       <h2>Disclaimers</h2>
       <p>ShowSpot is provided as is. To the extent the law allows, Albany First isn't liable for shows that are changed, cancelled or not as described, or for indirect losses from using ShowSpot.</p>
       <h2>Changes</h2>

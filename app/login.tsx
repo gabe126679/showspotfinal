@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import TermsNote from '../components/TermsNote';
 import {
   Text,
   TextInput,
@@ -342,6 +343,8 @@ const LogIn = ({ navigation }: Props) => {
               </View>
 
               {/* Signup Link */}
+              <TermsNote />
+
               <Pressable
                 onPress={() => navigation.navigate('Signup')}
                 style={({ pressed }) => [

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import TermsNote from '../components/TermsNote';
 import {
   StyleSheet,
   Text,
@@ -310,6 +311,7 @@ const SignUp = ({ navigation }: Props) => {
                   )}
                 </LinearGradient>
               </Pressable>
+              <TermsNote />
 
               {/* Divider */}
               <View style={styles.divider}>

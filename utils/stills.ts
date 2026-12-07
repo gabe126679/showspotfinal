@@ -24,7 +24,7 @@ export const SHARE_LABEL: Record<ShareMode, string> = {
 };
 export const SHARE_HELP: Record<ShareMode, string> = {
   free: 'Anyone on ShowSpot can use it for flyers, covers and song art. You\'re always credited.',
-  ask: 'Others can see it, but have to message you before using it.',
+  ask: 'Others can see it, but only you can use it until asking is built in.',
   mine: 'Only you (and your band) can use it.',
 };
 

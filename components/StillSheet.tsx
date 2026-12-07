@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { Alert, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import FullImageViewer from './FullImageViewer';
 import { supabase } from '../lib/supabase';
 import { openSafetyMenu } from '../utils/safety';
 import { SHARE_HELP, SHARE_LABEL, type ShareMode, type Still, confirmDeleteStill, stillUrl } from '../utils/stills';
@@ -12,6 +13,7 @@ export default function StillSheet({ still, isMine, onClose, onChanged }: Props)
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState('');
   const [mode, setMode] = useState<ShareMode>('free');
+  const [full, setFull] = useState(false);
   if (!still) return null;
   const url = stillUrl(still.image_path);
 
@@ -36,7 +38,12 @@ export default function StillSheet({ still, isMine, onClose, onChanged }: Props)
             )}
           </View>
           <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-            {url && <Image source={{ uri: url }} style={styles.image} resizeMode="contain" />}
+            {url && (
+              <TouchableOpacity activeOpacity={0.9} onPress={() => setFull(true)}>
+                <Image source={{ uri: url }} style={styles.image} resizeMode="contain" />
+                <View style={styles.expandHint}><Ionicons name="expand-outline" size={16} color="#fff" /></View>
+              </TouchableOpacity>
+            )}
             {still.title ? <Text style={styles.title}>{still.title}</Text> : null}
             <Text style={styles.credit}>Art: {still.credit ?? 'ShowSpot artist'}</Text>
 
@@ -62,7 +69,7 @@ export default function StillSheet({ still, isMine, onClose, onChanged }: Props)
                     {still.share_mode === 'free'
                       ? 'Use it for flyers, album covers and song art from those screens ("Choose from Stills"). The artist is credited automatically.'
                       : still.share_mode === 'ask'
-                        ? `Message ${still.credit ?? 'the artist'} to ask before using it.`
+                        ? `${still.credit ?? 'The artist'} wants to be asked before it's used. For now only they can use it.`
                         : SHARE_HELP.mine}
                   </Text>
                 </View>
@@ -81,6 +88,7 @@ export default function StillSheet({ still, isMine, onClose, onChanged }: Props)
           </ScrollView>
         </View>
       </View>
+      <FullImageViewer uri={full ? url : null} caption={still.title} onClose={() => setFull(false)} />
     </Modal>
   );
 }
@@ -90,6 +98,7 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, maxHeight: '92%' },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
   image: { width: '100%', height: 360, borderRadius: 12, backgroundColor: '#111' },
+  expandHint: { position: 'absolute', right: 10, bottom: 10, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 14, padding: 6 },
   title: { fontSize: 20, fontWeight: '800', color: '#14122e', marginTop: 12, textAlign: 'center' },
   credit: { color: '#6b6894', textAlign: 'center', marginTop: 4 },
   modeBox: { backgroundColor: '#f6f4ff', borderRadius: 12, padding: 12, marginTop: 14 },

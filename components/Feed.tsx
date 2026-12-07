@@ -29,6 +29,8 @@ export default function Feed({ active, topInset = 0 }: Props) {
   const [current, setCurrent] = useState(0);
   const [muted, setMuted] = useState(false);
   const [myId, setMyId] = useState<string | null>(null);
+  const [openCaptions, setOpenCaptions] = useState<Set<string>>(new Set());
+  const toggleCaption = (id: string) => setOpenCaptions(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const postsRef = useRef<FeedPost[]>([]);
   const showsRef = useRef<FeedShow[]>([]);
   const audio = useRef<AudioPlayer | null>(null);
@@ -151,7 +153,14 @@ export default function Feed({ active, topInset = 0 }: Props) {
 
       <View style={styles.bottom}>
         <TouchableOpacity onPress={() => openProfile(p)}><Text style={styles.by}>{p.by}</Text></TouchableOpacity>
-        {p.caption ? <Text style={styles.caption} numberOfLines={4}>{p.caption}</Text> : null}
+        {p.caption ? (
+          <TouchableOpacity activeOpacity={0.8} onPress={() => toggleCaption(p.post_id)}>
+            <Text style={styles.caption} numberOfLines={openCaptions.has(p.post_id) ? undefined : 2}>{p.caption}</Text>
+            {(p.caption.length > 90 || p.caption.includes('\n')) && (
+              <Text style={styles.more}>{openCaptions.has(p.post_id) ? 'less' : 'more'}</Text>
+            )}
+          </TouchableOpacity>
+        ) : null}
         {p.sample ? (
           <View style={styles.soundRow}>
             <Ionicons name={isCurrent && !muted ? 'musical-notes' : 'musical-notes-outline'} size={14} color="#fff" />
@@ -245,6 +254,7 @@ const styles = StyleSheet.create({
   soundRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   sound: { color: '#fff', fontSize: 13, flexShrink: 1 },
   credit: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 4 },
+  more: { color: 'rgba(255,255,255,0.75)', fontWeight: '700', marginTop: 2 },
   cta: { alignSelf: 'flex-start', marginTop: 10, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', justifyContent: 'center' },
   ctaText: { color: '#fff', fontWeight: '700' },
   badge: { color: '#ff00ff', fontWeight: '800', letterSpacing: 2, fontSize: 12 },

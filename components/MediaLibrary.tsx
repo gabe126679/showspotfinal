@@ -14,13 +14,14 @@ import { type Doc, DOC_COLUMNS, docImageUrl, docPrice, withNames } from '../util
 import StillSheet from './StillSheet';
 import { type Still, searchStills, stillUrl } from '../utils/stills';
 
-type Shelf = 'song' | 'sample' | 'script' | 'score' | 'still';
+type Shelf = 'song' | 'sample' | 'script' | 'score' | 'still' | 'short';
 const SHELVES: { key: Shelf; label: string; ready: boolean }[] = [
   { key: 'song', label: 'Songs', ready: true },
   { key: 'sample', label: 'Samples', ready: true },
   { key: 'script', label: 'Scripts', ready: true },
   { key: 'score', label: 'Scores', ready: true },
   { key: 'still', label: 'Stills', ready: true },
+  { key: 'short', label: 'Shorts', ready: false },
 ];
 const isDocShelf = (s: Shelf): s is 'script' | 'score' => s === 'script' || s === 'score';
 

@@ -29,6 +29,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
+import ProfileMedia from './ProfileMedia';
 import EditMediaModal, { type EditTarget } from './EditMediaModal';
 import { confirmDeleteSong, confirmDeleteAlbum } from '../utils/deleteMedia';
 import { LinearGradient } from "expo-linear-gradient";
@@ -84,6 +85,8 @@ const ARTIST_TABS: TabData[] = [
   { id: "performedShows", title: "performed shows", expanded: false },
   { id: "songs", title: "songs", expanded: false },
   { id: "albums", title: "albums", expanded: false },
+  { id: "samples", title: "samples", expanded: false },
+  { id: "stills", title: "stills", expanded: false },
   { id: "bands", title: "bands", expanded: false },
   { id: "info", title: "artist info", expanded: false },
 ];
@@ -955,6 +958,14 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
                 </Text>
               )}
             </ScrollView>
+          </View>
+        );
+
+      case 'samples':
+      case 'stills':
+        return (
+          <View style={styles.tabContent}>
+            <ProfileMedia kind={tabId === 'samples' ? 'sample' : 'still'} artistId={artist_id} />
           </View>
         );
 

@@ -8,6 +8,9 @@ import { notificationService } from '../services/notificationService';
 import { messagingService } from '../services/messagingService';
 import { supabase } from '../lib/supabase';
 
+// Messaging is hidden for now; flip to true to bring the icon back.
+const SHOW_MESSAGES = false;
+
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
 interface ShowSpotHeaderProps {
@@ -193,15 +196,18 @@ const ShowSpotHeader: React.FC<ShowSpotHeaderProps> = ({
             )}
           </TouchableOpacity>
           
-          <TouchableOpacity 
-            style={styles.iconButton}
-            onPress={onMessagePress}
-          >
-            <MessageIcon width={24} height={24} color="#fff" />
-            {unreadMessageCount > 0 && (
-              <View style={styles.notificationDot} />
-            )}
-          </TouchableOpacity>
+          {/* Messaging is hidden until it's ready (who messages whom, how people find each other) */}
+          {SHOW_MESSAGES && (
+            <TouchableOpacity 
+              style={styles.iconButton}
+              onPress={onMessagePress}
+            >
+              <MessageIcon width={24} height={24} color="#fff" />
+              {unreadMessageCount > 0 && (
+                <View style={styles.notificationDot} />
+              )}
+            </TouchableOpacity>
+          )}
         </View>
       </LinearGradient>
     </SafeAreaView>

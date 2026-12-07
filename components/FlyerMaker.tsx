@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { captureRef } from 'react-native-view-shot';
+import QRCode from 'react-native-qrcode-svg';
 import { supabase } from '../lib/supabase';
 import { uploadLocalFile } from '../utils/uploadFile';
 import { type Still, stillUrl } from '../utils/stills';
@@ -36,6 +37,9 @@ export default function FlyerMaker({ visible, info, canSave, onClose, onSaved }:
   const [style, setStyle] = useState<Style>('bold');
   const [thinking, setThinking] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  // "Scan for tickets" QR code on the flyer (only when the show has a ticket page)
+  const [showQr, setShowQr] = useState(true);
+  const qrOn = !!info.ticketUrl && showQr;
 
   useEffect(() => { if (visible && !still) setPicking(true); }, [visible]);
 
@@ -132,7 +136,13 @@ export default function FlyerMaker({ visible, info, canSave, onClose, onSaved }:
             <>
               <View ref={ref} collapsable={false} style={{ width: W, height: H, borderRadius: 4, overflow: 'hidden', backgroundColor: '#000' }}>
                 <Image source={{ uri: stillUrl(still.image_path)! }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-                <View style={[StyleSheet.absoluteFill, { justifyContent: justify }]}>
+                {qrOn && (
+                  <View style={[styles.qrTile, layout.text_position === 'bottom' ? { top: W * 0.04 } : { bottom: W * 0.04 }, { right: W * 0.04, padding: W * 0.018 }]}>
+                    <QRCode value={info.ticketUrl!} size={W * 0.17} color="#000" backgroundColor="#fff" ecl="M" />
+                    <Text style={[styles.qrLabel, { fontSize: W * 0.024 }]}>Scan for tickets</Text>
+                  </View>
+                )}
+                <View style={[StyleSheet.absoluteFill, { justifyContent: justify }]} pointerEvents="none">
                   {style === 'minimal' ? (
                     <View style={[styles.minimalBox, { backgroundColor: dark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.8)' }]}>{Text_}</View>
                   ) : layout.text_position === 'center' ? (
@@ -163,6 +173,21 @@ export default function FlyerMaker({ visible, info, canSave, onClose, onSaved }:
                   <Text style={styles.chipText}>{dark ? 'Light text box' : 'Dark text box'}</Text>
                 </TouchableOpacity>
               </View>
+              {info.ticketUrl ? (
+                <>
+                  <Text style={styles.label}>Ticket QR code</Text>
+                  <View style={styles.chips}>
+                    <TouchableOpacity onPress={() => setShowQr(true)} style={[styles.chip, showQr && styles.chipOn]}>
+                      <Text style={[styles.chipText, showQr && styles.chipTextOn]}>On</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => setShowQr(false)} style={[styles.chip, !showQr && styles.chipOn]}>
+                      <Text style={[styles.chipText, !showQr && styles.chipTextOn]}>Off</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              ) : (
+                <Text style={styles.small}>A "Scan for tickets" QR code appears here once the show has a ticket page (when it goes active).</Text>
+              )}
 
               {canSave && (
                 <TouchableOpacity activeOpacity={0.85} onPress={save} disabled={!!busy} style={{ width: W }}>
@@ -198,6 +223,8 @@ const styles = StyleSheet.create({
   link: { color: '#ff00ff', fontWeight: '700' },
   textBlock: { padding: 18 },
   kicker: { fontSize: 12, letterSpacing: 3, fontWeight: '700', marginBottom: 6 },
+  qrTile: { position: 'absolute', backgroundColor: '#fff', borderRadius: 6, alignItems: 'center', zIndex: 2 },
+  qrLabel: { color: '#000', fontWeight: '800', marginTop: 3 },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 },
   minimalBox: { margin: 16, borderRadius: 10 },
   label: { alignSelf: 'stretch', marginHorizontal: 16, marginTop: 16, marginBottom: 8, fontWeight: '700', color: '#2a2882' },

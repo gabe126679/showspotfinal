@@ -667,11 +667,11 @@ const MapHome = () => {
       </View>
       
       {/* Feed: full-screen posts and upcoming shows. Otherwise the map is in the background */}
-      {activeTab === 'F' ? (
-        <View style={{ flex: 1 }}>
-          <Feed active={isFocused && activeTab === 'F'} topInset={60} />
-        </View>
-      ) : region && (
+      {/* Feed stays mounted under the map tabs so its sound keeps going while you browse; it stops when you leave Home */}
+      <View style={activeTab === 'F' ? { flex: 1 } : { display: 'none' }}>
+        <Feed active={isFocused} topInset={60} />
+      </View>
+      {activeTab !== 'F' && region && (
         <View style={styles.mapWrapper}>
           {/* Dark blue overlay to enhance the theme */}
           <View style={styles.mapOverlay} />

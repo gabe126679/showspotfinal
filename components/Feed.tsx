@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import FullImageViewer from './FullImageViewer';
 import { supabase } from '../lib/supabase';
 import { useMusicPlayer } from './player';
 import { openSafetyMenu } from '../utils/safety';
@@ -15,6 +16,17 @@ import { openWebPage, WEB_SITE } from '../utils/webCheckout';
 import { type FeedItem, type FeedPost, type FeedShow, interleave, loadPosts, loadUpcomingShows, toggleLike } from '../utils/feed';
 
 const APP_LINK = 'https://apps.apple.com/app/id6749833970';
+
+// ONE feed sound player for the whole app, reused and paused explicitly, so samples can never double up.
+let feedPlayer: AudioPlayer | null = null;
+let feedSrc: string | null = null;
+function feedAudio() {
+  if (!feedPlayer) feedPlayer = createAudioPlayer(null);
+  return feedPlayer;
+}
+export function stopFeedAudio() {
+  try { feedPlayer?.pause(); } catch { /* not loaded yet */ }
+}
 
 type Props = { active: boolean; topInset?: number };
 
@@ -33,8 +45,10 @@ export default function Feed({ active, topInset = 0 }: Props) {
   const toggleCaption = (id: string) => setOpenCaptions(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const postsRef = useRef<FeedPost[]>([]);
   const showsRef = useRef<FeedShow[]>([]);
-  const audio = useRef<AudioPlayer | null>(null);
-  const audioFor = useRef<string | null>(null);
+  const [clean, setClean] = useState(false);      // tap the picture to hide the text and buttons
+  const [fullImage, setFullImage] = useState<string | null>(null);
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
 
   useEffect(() => { supabase.auth.getSession().then(({ data }) => setMyId(data.session?.user.id ?? null)); }, []);
 
@@ -67,35 +81,36 @@ export default function Feed({ active, topInset = 0 }: Props) {
     } catch { /* try again on next scroll */ }
   };
 
-  // One sound at a time: the post on screen plays its sample on a loop
+  // One sound at a time: the post on screen plays its sample on a loop.
+  // Unmuted feed sound pauses the Player; starting the Player pauses the feed.
   useEffect(() => {
     const item = items[current];
     const sample = active && item?.kind === 'post' ? item.sample : null;
-    if (!sample?.url) {
-      audio.current?.pause();
-      audioFor.current = null;
-      return;
-    }
-    if (isPlaying) pauseSong(); // the Player stops while the feed plays
+    if (!sample?.url) { stopFeedAudio(); return; }
     try {
-      if (!audio.current) audio.current = createAudioPlayer(null);
-      if (audioFor.current !== sample.url) {
-        audio.current.replace({ uri: sample.url });
-        audio.current.loop = true;
-        audioFor.current = sample.url;
+      if (!muted && isPlayingRef.current) pauseSong();
+      const p = feedAudio();
+      if (feedSrc !== sample.url) {
+        p.replace({ uri: sample.url });
+        feedSrc = sample.url;
       }
-      audio.current.muted = muted;
-      audio.current.play();
+      p.loop = true;
+      p.muted = muted;
+      p.play();
     } catch (e) {
       console.warn('feed audio', e);
     }
   }, [current, items, active, muted]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => () => { try { audio.current?.remove(); } catch { /* already gone */ } }, []);
+  // The user started a song in the Player while the feed is up: the feed steps aside
+  useEffect(() => { if (isPlaying && active && !muted) stopFeedAudio(); }, [isPlaying]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Leaving the feed (or the app's Home screen) stops its sound
+  useEffect(() => () => stopFeedAudio(), []);
 
   const onViewable = useRef(({ viewableItems }: { viewableItems: any[] }) => {
     const v = viewableItems.find(x => x.isViewable);
-    if (v?.index != null) setCurrent(v.index);
+    if (v?.index != null) { setCurrent(v.index); setClean(false); }
   }).current;
 
   const like = async (p: FeedPost) => {
@@ -127,10 +142,12 @@ export default function Feed({ active, topInset = 0 }: Props) {
     <View style={{ height }}>
       {/* not 9:16? the blurred copy fills the screen behind it */}
       <Image source={{ uri: p.image }} style={StyleSheet.absoluteFill} blurRadius={30} resizeMode="cover" />
-      <Image source={{ uri: p.image }} style={StyleSheet.absoluteFill} resizeMode="contain" />
-      <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.75)']} style={styles.bottomShade} />
+      <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={() => setClean(c => !c)}>
+        <Image source={{ uri: p.image }} style={StyleSheet.absoluteFill} resizeMode="contain" />
+      </TouchableOpacity>
+      {!clean && <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.75)']} style={styles.bottomShade} pointerEvents="none" />}
 
-      <View style={styles.side}>
+      {!clean && <View style={styles.side}>
         <TouchableOpacity style={styles.sideBtn} onPress={() => like(p)} disabled={!myId}>
           <Ionicons name={p.liked ? 'heart' : 'heart-outline'} size={32} color={p.liked ? '#ff00ff' : '#fff'} />
           <Text style={styles.sideText}>{p.like_count || ''}</Text>
@@ -149,9 +166,12 @@ export default function Feed({ active, topInset = 0 }: Props) {
         >
           <Ionicons name={p.uploader_id === myId ? 'trash-outline' : 'ellipsis-horizontal'} size={26} color="#fff" />
         </TouchableOpacity>
-      </View>
+        <TouchableOpacity style={styles.sideBtn} onPress={() => setFullImage(p.image)}>
+          <Ionicons name="expand-outline" size={26} color="#fff" />
+        </TouchableOpacity>
+      </View>}
 
-      <View style={styles.bottom}>
+      {!clean && <View style={styles.bottom}>
         <TouchableOpacity onPress={() => openProfile(p)}><Text style={styles.by}>{p.by}</Text></TouchableOpacity>
         {p.caption ? (
           <TouchableOpacity activeOpacity={0.8} onPress={() => toggleCaption(p.post_id)}>
@@ -171,7 +191,7 @@ export default function Feed({ active, topInset = 0 }: Props) {
         <TouchableOpacity style={styles.cta} onPress={() => openProfile(p)}>
           <Text style={styles.ctaText}>{p.linked_song_id ? 'Listen to the full song' : `See ${p.band_id ? 'the band' : 'the artist'}`}</Text>
         </TouchableOpacity>
-      </View>
+      </View>}
     </View>
   );
 
@@ -238,17 +258,18 @@ export default function Feed({ active, topInset = 0 }: Props) {
           maxToRenderPerBatch={2}
         />
       )}
+      <FullImageViewer uri={fullImage} onClose={() => setFullImage(null)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
-  bottomShade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
-  side: { position: 'absolute', right: 12, bottom: 130, alignItems: 'center', gap: 18 },
+  bottomShade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '40%' },
+  side: { position: 'absolute', right: 12, bottom: 36, alignItems: 'center', gap: 18 },
   sideBtn: { alignItems: 'center' },
   sideText: { color: '#fff', fontSize: 12, fontWeight: '700', marginTop: 2 },
-  bottom: { position: 'absolute', left: 16, right: 72, bottom: 110 },
+  bottom: { position: 'absolute', left: 16, right: 72, bottom: 24 },
   by: { color: '#fff', fontSize: 17, fontWeight: '800' },
   caption: { color: '#fff', fontSize: 14, marginTop: 6, lineHeight: 19 },
   soundRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },

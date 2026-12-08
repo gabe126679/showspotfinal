@@ -2,7 +2,7 @@
 // plus a caption. Every 4th slot is an upcoming show with its flyer and a Get tickets button.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, Image, Share, StyleSheet, Text, TouchableOpacity, View,
+  ActivityIndicator, Alert, FlatList, Image, Share, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -128,6 +128,19 @@ export default function Feed({ active, topInset = 0 }: Props) {
     else if (p.artist_id) navigation.navigate('ArtistPublicProfile', { artist_id: p.artist_id });
   };
 
+  // Your own post: ⋯ → Delete post → confirm (never one tap)
+  const ownPostMenu = (p: FeedPost) => {
+    Alert.alert('Your post', undefined, [
+      { text: 'View picture', onPress: () => setFullImage(p.image) },
+      { text: 'Delete post', style: 'destructive', onPress: () =>
+        Alert.alert('Delete this post?', 'It will be removed from the feed. Your Still and Sample stay in your library.', [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Delete', style: 'destructive', onPress: () => deletePost(p) },
+        ]) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
   const deletePost = async (p: FeedPost) => {
     const { error } = await supabase.rpc('delete_my_post', { p_post_id: p.post_id });
     if (!error) {
@@ -160,14 +173,14 @@ export default function Feed({ active, topInset = 0 }: Props) {
             <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={28} color="#fff" />
           </TouchableOpacity>
         )}
-        <TouchableOpacity
-          style={styles.sideBtn}
-          onPress={() => p.uploader_id === myId ? deletePost(p) : openSafetyMenu({ type: 'post', id: p.post_id, name: `${p.by}'s post` }, () => load(true))}
-        >
-          <Ionicons name={p.uploader_id === myId ? 'trash-outline' : 'ellipsis-horizontal'} size={26} color="#fff" />
-        </TouchableOpacity>
         <TouchableOpacity style={styles.sideBtn} onPress={() => setFullImage(p.image)}>
           <Ionicons name="expand-outline" size={26} color="#fff" />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.sideBtn}
+          onPress={() => p.uploader_id === myId ? ownPostMenu(p) : openSafetyMenu({ type: 'post', id: p.post_id, name: `${p.by}'s post` }, () => load(true))}
+        >
+          <Ionicons name="ellipsis-horizontal" size={26} color="#fff" />
         </TouchableOpacity>
       </View>}
 

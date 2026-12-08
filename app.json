@@ -2,7 +2,7 @@
   "expo": {
     "name": "ShowSpot",
     "slug": "showspot",
-    "version": "1.0.19",
+    "version": "1.0.20",
     "scheme": "showspot",
     "orientation": "portrait",
     "icon": "./assets/showspoticon.png",
@@ -14,7 +14,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.showspot.app",
-      "buildNumber": "33",
+      "buildNumber": "34",
       "supportsTablet": false,
       "requireFullScreen": true,
       "jsEngine": "jsc",

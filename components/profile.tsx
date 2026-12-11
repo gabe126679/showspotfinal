@@ -25,6 +25,9 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
+import ProfileInfoView from './ProfileInfoView';
+import ProfileInfoEditor from './ProfileInfoEditor';
+import { infoFromRow } from '../utils/profileInfo';
 import { openArtistPayouts, openWebPage } from '../utils/webCheckout';
 import EditMediaModal, { type EditTarget } from './EditMediaModal';
 import { confirmDeleteSong, confirmDeleteAlbum } from '../utils/deleteMedia';
@@ -207,6 +210,17 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
 
   // Venue data
   const [venueData, setVenueData] = useState<any>(null);
+  // Edit profile info (bio, genres, links…)
+  const [infoEdit, setInfoEdit] = useState<null | 'artist' | 'venue' | 'spotter'>(null);
+  const [spotterRow, setSpotterRow] = useState<any>(null);
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data }) => {
+      const uid = data.session?.user?.id;
+      if (!uid) return;
+      const { data: row } = await supabase.from('spotters').select('*').eq('id', uid).maybeSingle();
+      setSpotterRow(row);
+    });
+  }, []);
   const [venueTabs, setVenueTabs] = useState<TabData[]>(VENUE_TABS);
   const [isVenue, setIsVenue] = useState(false);
   const [venueID, setVenueID] = useState<string | null>(null);
@@ -2294,18 +2308,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                     <View style={styles.infoContent}>
                       {activeProfile === 'artist' ? (
                         <>
-                          <View style={styles.infoRow}>
-                            <Text style={styles.infoLabel}>Artist Name:</Text>
-                            <Text style={styles.infoValue}>{artistData?.artist_name || 'N/A'}</Text>
-                          </View>
-                          <View style={styles.infoRow}>
-                            <Text style={styles.infoLabel}>Genre:</Text>
-                            <Text style={styles.infoValue}>{artistData?.artist_genre || 'Not specified'}</Text>
-                          </View>
-                          <View style={styles.infoRow}>
-                            <Text style={styles.infoLabel}>Bio:</Text>
-                            <Text style={styles.infoValue}>{artistData?.artist_bio || 'No bio available'}</Text>
-                          </View>
+                          <ProfileInfoView kind="artist" info={infoFromRow('artist', artistData)} onEdit={isOwner ? () => setInfoEdit('artist') : undefined} />
 
                           {/* Payout Summary Card */}
                           <View style={styles.payoutCard}>
@@ -2342,22 +2345,13 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                         </>
                       ) : activeProfile === 'venue' ? (
                         <>
-                          <View style={styles.infoRow}>
-                            <Text style={styles.infoLabel}>Venue Name:</Text>
-                            <Text style={styles.infoValue}>{venueData?.venue_name || 'N/A'}</Text>
-                          </View>
-                          <View style={styles.infoRow}>
-                            <Text style={styles.infoLabel}>Capacity:</Text>
-                            <Text style={styles.infoValue}>{venueData?.venue_capacity || 'Not specified'}</Text>
-                          </View>
-                          <View style={styles.infoRow}>
-                            <Text style={styles.infoLabel}>Location:</Text>
-                            <Text style={styles.infoValue}>{venueData?.venue_location || 'Not specified'}</Text>
-                          </View>
-                          <View style={styles.infoRow}>
-                            <Text style={styles.infoLabel}>Description:</Text>
-                            <Text style={styles.infoValue}>{venueData?.venue_description || 'No description available'}</Text>
-                          </View>
+                          {venueData?.venue_address?.formatted_address ? (
+                            <View style={styles.infoRow}>
+                              <Text style={styles.infoLabel}>Address:</Text>
+                              <Text style={styles.infoValue}>{venueData.venue_address.formatted_address}</Text>
+                            </View>
+                          ) : null}
+                          <ProfileInfoView kind="venue" info={infoFromRow('venue', venueData)} onEdit={isOwner ? () => setInfoEdit('venue') : undefined} />
 
                           {/* Payout Summary Card for Venues */}
                           <View style={styles.payoutCard}>
@@ -2387,13 +2381,10 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                       ) : (
                         <>
                           <View style={styles.infoRow}>
-                            <Text style={styles.infoLabel}>Full Name:</Text>
-                            <Text style={styles.infoValue}>{spotterName || 'N/A'}</Text>
-                          </View>
-                          <View style={styles.infoRow}>
                             <Text style={styles.infoLabel}>Email:</Text>
                             <Text style={styles.infoValue}>{spotterEmail || 'Not specified'}</Text>
                           </View>
+                          <ProfileInfoView kind="spotter" info={{ ...infoFromRow('spotter', spotterRow), name: spotterName }} onEdit={() => setInfoEdit('spotter')} />
                           <TouchableOpacity 
                             style={styles.editPhotosButton}
                             onPress={handleEditImages}
@@ -2643,6 +2634,28 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
           else setAlbums((prev: any[]) => prev.map((x: any) => x.album_id === editTarget.id ? { ...x, album_title: c.title, album_image: c.image ?? x.album_image } : x));
         }}
       />
+      {infoEdit && (
+        <ProfileInfoEditor
+          visible
+          kind={infoEdit}
+          id={infoEdit === 'artist' ? artistData?.artist_id : infoEdit === 'venue' ? venueData?.venue_id : spotterRow?.id}
+          initial={infoEdit === 'spotter' ? { ...infoFromRow('spotter', spotterRow), name: spotterName } : infoFromRow(infoEdit, infoEdit === 'artist' ? artistData : venueData)}
+          onClose={() => setInfoEdit(null)}
+          onSaved={async () => {
+            const kind = infoEdit;
+            if (kind === 'artist' && artistData?.artist_id) {
+              const { data } = await supabase.from('artists').select('*').eq('artist_id', artistData.artist_id).maybeSingle();
+              if (data) setArtistData(data);
+            } else if (kind === 'venue' && venueData?.venue_id) {
+              const { data } = await supabase.from('venues').select('*').eq('venue_id', venueData.venue_id).maybeSingle();
+              if (data) setVenueData(data);
+            } else if (kind === 'spotter' && spotterRow?.id) {
+              const { data } = await supabase.from('spotters').select('*').eq('id', spotterRow.id).maybeSingle();
+              if (data) { setSpotterRow(data); setSpotterName(data.full_name ?? spotterName); }
+            }
+          }}
+        />
+      )}
       <QRCodeModal
         visible={showQRModal}
         onClose={() => setShowQRModal(false)}

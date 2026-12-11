@@ -37,6 +37,9 @@ import { ratingService, RatingInfo } from '../services/ratingService';
 import { followerService, FollowerInfo } from '../services/followerService';
 import TipModal from "./TipModal";
 import PaymentDisclaimer from "./PaymentDisclaimer";
+import ProfileInfoView from './ProfileInfoView';
+import ProfileInfoEditor from './ProfileInfoEditor';
+import { infoFromRow } from '../utils/profileInfo';
 import { formatShowDateTime } from '../utils/showDateDisplay';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
@@ -107,6 +110,7 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
   // Venue data states
   const [venueData, setVenueData] = useState<VenueData | null>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [infoEditOpen, setInfoEditOpen] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
   
   // Shows data states
@@ -608,50 +612,12 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
       case 'info':
         return (
           <View style={styles.tabContent}>
-            <ScrollView 
-              style={styles.infoContainer}
-              showsVerticalScrollIndicator={false}
-              nestedScrollEnabled={true}
-            >
-              <Text style={styles.infoText}>
-                Venue Name: {venueData?.venue_name || 'Unknown'}
-              </Text>
-              {venueData?.venue_location && (
-                <Text style={styles.infoText}>
-                  Location: {venueData.venue_location}
-                </Text>
-              )}
-              {venueData?.venue_address && (
-                <Text style={styles.infoText}>
-                  Address: {(() => {
-                    const address = venueData.venue_address;
-                    return typeof address === 'object'
-                      ? address.address || JSON.stringify(address)
-                      : address;
-                  })()}
-                </Text>
-              )}
-              {venueData?.venue_capacity && (
-                <Text style={styles.infoText}>
-                  Capacity: {venueData.venue_capacity} people
-                </Text>
-              )}
-              {venueData?.venue_phone && (
-                <Text style={styles.infoText}>
-                  Phone: {venueData.venue_phone}
-                </Text>
-              )}
-              {venueData?.venue_email && (
-                <Text style={styles.infoText}>
-                  Email: {venueData.venue_email}
-                </Text>
-              )}
-              {venueData?.venue_bio && (
-                <Text style={styles.infoText}>
-                  About: {venueData.venue_bio}
-                </Text>
-              )}
-            </ScrollView>
+            {(() => {
+              const a: any = venueData?.venue_address;
+              const text = typeof a === 'string' ? a : a?.formatted_address || a?.address;
+              return text ? <Text style={styles.infoText}>Address: {text}</Text> : null;
+            })()}
+            <ProfileInfoView kind="venue" info={infoFromRow('venue', venueData)} onEdit={isOwner ? () => setInfoEditOpen(true) : undefined} />
           </View>
         );
 
@@ -966,6 +932,19 @@ const VenuePublicProfile: React.FC<VenuePublicProfileProps> = ({ route }) => {
         </Animated.View>
       </View>
 
+      {infoEditOpen && venueData && (
+        <ProfileInfoEditor
+          visible
+          kind="venue"
+          id={venue_id}
+          initial={infoFromRow('venue', venueData)}
+          onClose={() => setInfoEditOpen(false)}
+          onSaved={async () => {
+            const { data: fresh } = await supabase.from('venues').select('*').eq('venue_id', venue_id).maybeSingle();
+            if (fresh) setVenueData(fresh);
+          }}
+        />
+      )}
       {/* Full-screen image modal */}
       <Modal
         visible={showImageModal}

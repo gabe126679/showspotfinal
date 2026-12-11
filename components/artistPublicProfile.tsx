@@ -29,6 +29,9 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
+import ProfileInfoView from './ProfileInfoView';
+import ProfileInfoEditor from './ProfileInfoEditor';
+import { infoFromRow } from '../utils/profileInfo';
 import ProfileMedia from './ProfileMedia';
 import EditMediaModal, { type EditTarget } from './EditMediaModal';
 import { confirmDeleteSong, confirmDeleteAlbum } from '../utils/deleteMedia';
@@ -123,6 +126,7 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [backliningShows, setBackliningShows] = useState<any[]>([]);
   const [currentUser, setCurrentUser] = useState<any>(null);
+  const [infoEditOpen, setInfoEditOpen] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
   
   // Shows data states
@@ -1291,27 +1295,9 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
       case 'info':
         return (
           <View style={styles.tabContent}>
-            <Text style={styles.infoText}>
-              Artist Name: {artistData?.artist_name || 'Unknown'}
-            </Text>
-            {artistData?.artist_bio && (
-              <Text style={styles.infoText}>
-                Bio: {artistData.artist_bio}
-              </Text>
-            )}
-            {artistData?.artist_genre && (
-              <Text style={styles.infoText}>
-                Genre: {artistData.artist_genre}
-              </Text>
-            )}
-            {artistData?.artist_location && (
-              <Text style={styles.infoText}>
-                Location: {artistData.artist_location}
-              </Text>
-            )}
+            <ProfileInfoView kind="artist" info={infoFromRow('artist', artistData)} onEdit={isOwner ? () => setInfoEditOpen(true) : undefined} />
           </View>
         );
-
       case 'backliningShows':
         return (
           <View style={styles.tabContent}>
@@ -1702,6 +1688,19 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
           else setAlbums((prev: any[]) => prev.map((x: any) => x.album_id === editTarget.id ? { ...x, album_title: c.title, album_image: c.image ?? x.album_image } : x));
         }}
       />
+      {infoEditOpen && artistData && (
+        <ProfileInfoEditor
+          visible
+          kind="artist"
+          id={artist_id}
+          initial={infoFromRow('artist', artistData)}
+          onClose={() => setInfoEditOpen(false)}
+          onSaved={async () => {
+            const { data: fresh } = await supabase.from('artists').select('*').eq('artist_id', artist_id).maybeSingle();
+            if (fresh) setArtistData(fresh);
+          }}
+        />
+      )}
       <SongPurchaseModal
         visible={showSongModal}
         onClose={() => setShowSongModal(false)}

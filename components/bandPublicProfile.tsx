@@ -29,6 +29,9 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
+import ProfileInfoView from './ProfileInfoView';
+import ProfileInfoEditor from './ProfileInfoEditor';
+import { infoFromRow } from '../utils/profileInfo';
 import ProfileMedia from './ProfileMedia';
 import EditMediaModal, { type EditTarget } from './EditMediaModal';
 import { confirmDeleteSong, confirmDeleteAlbum } from '../utils/deleteMedia';
@@ -140,6 +143,7 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
   const [backliningShows, setBackliningShows] = useState<any[]>([]);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [currentUserArtistId, setCurrentUserArtistId] = useState<string | null>(null);
+  const [infoEditOpen, setInfoEditOpen] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
   const [isBandMember, setIsBandMember] = useState(false);
   
@@ -1179,25 +1183,9 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
       case 'info':
         return (
           <View style={styles.tabContent}>
-            <Text style={styles.infoText}>
-              Band Status: {bandData?.band_status}
-            </Text>
-            {bandData?.band_description && (
-              <Text style={styles.infoText}>
-                Description: {bandData.band_description}
-              </Text>
-            )}
-            {bandData?.band_genre && (
-              <Text style={styles.infoText}>
-                Genre: {bandData.band_genre}
-              </Text>
-            )}
-            <Text style={styles.infoText}>
-              Created: {new Date(bandData?.created_at || '').toLocaleDateString()}
-            </Text>
+            <ProfileInfoView kind="band" info={infoFromRow('band', bandData)} onEdit={(isOwner || isBandMember) ? () => setInfoEditOpen(true) : undefined} />
           </View>
         );
-
       case 'samples':
       case 'stills':
         return (
@@ -1887,6 +1875,19 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
           else setAlbums((prev: any[]) => prev.map((x: any) => x.album_id === editTarget.id ? { ...x, album_title: c.title, album_image: c.image ?? x.album_image } : x));
         }}
       />
+      {infoEditOpen && bandData && (
+        <ProfileInfoEditor
+          visible
+          kind="band"
+          id={band_id}
+          initial={infoFromRow('band', bandData)}
+          onClose={() => setInfoEditOpen(false)}
+          onSaved={async () => {
+            const { data: fresh } = await supabase.from('bands').select('*').eq('band_id', band_id).maybeSingle();
+            if (fresh) setBandData(fresh);
+          }}
+        />
+      )}
       <SongPurchaseModal
         visible={showSongModal}
         onClose={() => setShowSongModal(false)}

@@ -2,7 +2,7 @@
 // plus a caption. Every 4th slot is an upcoming show with its flyer and a Get tickets button.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, FlatList, Image, Share, StyleSheet, Text, TouchableOpacity, View,
+  ActivityIndicator, Alert, AppState, FlatList, Image, Share, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -45,7 +45,9 @@ export default function Feed({ active, topInset = 0 }: Props) {
   const toggleCaption = (id: string) => setOpenCaptions(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const postsRef = useRef<FeedPost[]>([]);
   const showsRef = useRef<FeedShow[]>([]);
-  const [clean, setClean] = useState(false);      // tap the picture to hide the text and buttons
+  const [clean, setClean] = useState(false);      // press and hold the picture to hide the text and buttons
+  const [paused, setPaused] = useState(false);    // tap the picture to pause / play, like Instagram
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const [fullImage, setFullImage] = useState<string | null>(null);
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
@@ -85,7 +87,7 @@ export default function Feed({ active, topInset = 0 }: Props) {
   // Unmuted feed sound pauses the Player; starting the Player pauses the feed.
   useEffect(() => {
     const item = items[current];
-    const sample = active && item?.kind === 'post' ? item.sample : null;
+    const sample = active && appActive && !paused && item?.kind === 'post' ? item.sample : null;
     if (!sample?.url) { stopFeedAudio(); return; }
     try {
       if (!muted && isPlayingRef.current) pauseSong();
@@ -100,7 +102,7 @@ export default function Feed({ active, topInset = 0 }: Props) {
     } catch (e) {
       console.warn('feed audio', e);
     }
-  }, [current, items, active, muted]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [current, items, active, muted, paused, appActive]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The user started a song in the Player while the feed is up: the feed steps aside
   useEffect(() => { if (isPlaying && active && !muted) stopFeedAudio(); }, [isPlaying]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -108,9 +110,19 @@ export default function Feed({ active, topInset = 0 }: Props) {
   // Leaving the feed (or the app's Home screen) stops its sound
   useEffect(() => () => stopFeedAudio(), []);
 
+  // Swiping out of the app stops the feed (the Player can keep playing in the background); coming back resumes it
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      const on = st === 'active';
+      if (!on) stopFeedAudio();
+      setAppActive(on);
+    });
+    return () => sub.remove();
+  }, []);
+
   const onViewable = useRef(({ viewableItems }: { viewableItems: any[] }) => {
     const v = viewableItems.find(x => x.isViewable);
-    if (v?.index != null) { setCurrent(v.index); setClean(false); }
+    if (v?.index != null) { setCurrent(v.index); setClean(false); setPaused(false); }
   }).current;
 
   const like = async (p: FeedPost) => {
@@ -155,8 +167,20 @@ export default function Feed({ active, topInset = 0 }: Props) {
     <View style={{ height }}>
       {/* not 9:16? the blurred copy fills the screen behind it */}
       <Image source={{ uri: p.image }} style={StyleSheet.absoluteFill} blurRadius={30} resizeMode="cover" />
-      <TouchableOpacity activeOpacity={1} style={StyleSheet.absoluteFill} onPress={() => setClean(c => !c)}>
+      <TouchableOpacity
+        activeOpacity={1}
+        style={StyleSheet.absoluteFill}
+        onPress={() => setPaused(x => !x)}
+        onLongPress={() => setClean(true)}
+        onPressOut={() => setClean(false)}
+        delayLongPress={250}
+      >
         <Image source={{ uri: p.image }} style={StyleSheet.absoluteFill} resizeMode="contain" />
+        {isCurrent && paused && p.sample && (
+          <View style={styles.pauseBadge} pointerEvents="none">
+            <Ionicons name="play" size={44} color="#fff" />
+          </View>
+        )}
       </TouchableOpacity>
       {!clean && <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.75)']} style={styles.bottomShade} pointerEvents="none" />}
 
@@ -295,6 +319,7 @@ const styles = StyleSheet.create({
   headliner: { color: '#fff', fontSize: 30, fontWeight: '900', marginTop: 4 },
   ticketBtn: { marginTop: 10, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999 },
   empty: { alignItems: 'center', paddingHorizontal: 32, gap: 10 },
+  pauseBadge: { position: 'absolute', top: '42%', alignSelf: 'center', width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { color: '#fff', fontSize: 20, fontWeight: '800' },
   emptyText: { color: 'rgba(255,255,255,0.75)', textAlign: 'center', lineHeight: 20 },
 });

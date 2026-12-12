@@ -35,6 +35,7 @@ const ArtistSignup = () => {
   }, []);
 
   const handleArtistSubmit = async () => {
+    if (loading) return; // ignore a second tap while saving
     if (!artistName || !mainInstrument) {
       Alert.alert('Missing Info', 'Please fill in all fields');
       return;
@@ -46,22 +47,38 @@ const ArtistSignup = () => {
       const user = sessionData?.session?.user;
       if (!user) throw new Error('No user session found');
 
-      const { data, error } = await supabase
+      // One artist profile per account: if this account already has one (e.g. signed up twice), update it instead
+      const { data: existing } = await supabase
         .from('artists')
-        .insert([
-          {
-            spotter_id: user.id,
-            artist_name: artistName,
-            main_instrument: mainInstrument,
-            artist_profile_image: '',
-            artist_secondary_images: [],
-          },
-        ])
-        .select();
+        .select('artist_id')
+        .eq('spotter_id', user.id)
+        .order('created_at', { ascending: true })
+        .limit(1);
 
-      if (error || !data || !data[0]) throw error;
-
-      const artistID = data[0].artist_id;
+      let artistID: string;
+      if (existing && existing[0]) {
+        artistID = existing[0].artist_id;
+        const { error } = await supabase
+          .from('artists')
+          .update({ artist_name: artistName, main_instrument: mainInstrument })
+          .eq('artist_id', artistID);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from('artists')
+          .insert([
+            {
+              spotter_id: user.id,
+              artist_name: artistName,
+              main_instrument: mainInstrument,
+              artist_profile_image: '',
+              artist_secondary_images: [],
+            },
+          ])
+          .select();
+        if (error || !data || !data[0]) throw error;
+        artistID = data[0].artist_id;
+      }
       const { error: updateError } = await supabase
         .from('spotters')
         .update({ is_artist: true, artist_id: artistID })

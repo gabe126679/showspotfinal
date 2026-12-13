@@ -72,6 +72,13 @@ export default function Feed({ active, topInset = 0 }: Props) {
   const [paused, setPaused] = useState(false);    // tap the picture to pause / play, like Instagram
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const [fullImage, setFullImage] = useState<string | null>(null);
+  const listRef = useRef<FlatList<FeedItem>>(null);
+  // The now-playing bar above the footer changes the feed's height: keep the same post lined up
+  useEffect(() => {
+    if (!height || !items.length) return;
+    const i = Math.min(current, items.length - 1);
+    requestAnimationFrame(() => { try { listRef.current?.scrollToOffset({ offset: i * height, animated: false }); } catch { /* not mounted */ } });
+  }, [height]); // eslint-disable-line react-hooks/exhaustive-deps
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
 
@@ -107,15 +114,14 @@ export default function Feed({ active, topInset = 0 }: Props) {
   };
 
   // One sound at a time: the post on screen plays its sample on a loop.
-  // Unmuted feed sound pauses the Player; starting the Player pauses the feed.
+  // While the Player is playing, the feed stays quiet so you can browse while you listen.
+  // Tapping a post's sound button hands the sound back to the feed (pauses the Player).
   useEffect(() => {
     const item = items[current];
-    // A Short with its own sound: unmuted, it pauses the Player like a Sample does
-    if (active && appActive && !paused && !muted && item?.kind === 'post' && item.video?.hasAudio && isPlayingRef.current) pauseSong();
+    if (isPlaying) { stopFeedAudio(); return; }
     const sample = active && appActive && !paused && item?.kind === 'post' ? item.sample : null;
     if (!sample?.url) { stopFeedAudio(); return; }
     try {
-      if (!muted && isPlayingRef.current) pauseSong();
       const p = feedAudio();
       if (feedSrc !== sample.url) {
         p.replace({ uri: sample.url });
@@ -127,10 +133,13 @@ export default function Feed({ active, topInset = 0 }: Props) {
     } catch (e) {
       console.warn('feed audio', e);
     }
-  }, [current, items, active, muted, paused, appActive]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [current, items, active, muted, paused, appActive, isPlaying]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The user started a song in the Player while the feed is up: the feed steps aside
-  useEffect(() => { if (isPlaying && active && !muted) stopFeedAudio(); }, [isPlaying]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Sound button: while the Player is playing it means "let me hear this post" (pause the Player)
+  const toggleSound = () => {
+    if (isPlaying) { pauseSong(); setMuted(false); return; }
+    setMuted(m => !m);
+  };
 
   // Leaving the feed (or the app's Home screen) stops its sound
   useEffect(() => () => stopFeedAudio(), []);
@@ -250,8 +259,8 @@ export default function Feed({ active, topInset = 0 }: Props) {
           <Ionicons name="paper-plane-outline" size={28} color="#fff" />
         </TouchableOpacity>
         {(p.sample || p.video?.hasAudio) && (
-          <TouchableOpacity style={styles.sideBtn} onPress={() => setMuted(m => !m)}>
-            <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={28} color="#fff" />
+          <TouchableOpacity style={styles.sideBtn} onPress={toggleSound}>
+            <Ionicons name={muted || isPlaying ? 'volume-mute' : 'volume-high'} size={28} color="#fff" />
           </TouchableOpacity>
         )}
         {!p.video && p.image ? (
@@ -279,7 +288,7 @@ export default function Feed({ active, topInset = 0 }: Props) {
         ) : null}
         {p.sample ? (
           <View style={styles.soundRow}>
-            <Ionicons name={isCurrent && !muted ? 'musical-notes' : 'musical-notes-outline'} size={14} color="#fff" />
+            <Ionicons name={isCurrent && !muted && !isPlaying ? 'musical-notes' : 'musical-notes-outline'} size={14} color="#fff" />
             <Text style={styles.sound} numberOfLines={1}>{p.sample.title}</Text>
           </View>
         ) : null}
@@ -343,6 +352,7 @@ export default function Feed({ active, topInset = 0 }: Props) {
         </View>
       ) : (
         <FlatList
+          ref={listRef}
           data={items}
           keyExtractor={(it) => it.key}
           renderItem={({ item, index }) => item.kind === 'post' ? renderPost(item, index === current) : renderShow(item)}

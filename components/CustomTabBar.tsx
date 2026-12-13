@@ -1,5 +1,8 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Image, ActivityIndicator } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useMusicPlayer } from './player';
+import { stillUrl } from '../utils/stills';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { PanGestureHandler, State } from 'react-native-gesture-handler';
@@ -29,6 +32,7 @@ const CustomTabBar: React.FC<CustomTabBarProps> = ({
   onGesturePress,
   onSwipeUp
 }) => {
+  const { currentSong, isPlaying, isLoading, pauseSong, progress, duration } = useMusicPlayer();
   const isProfileScreen = state.routes[state.index].name === 'Profile';
   const isPlayerScreen = state.routes[state.index].name === 'Player';
 
@@ -87,6 +91,31 @@ const CustomTabBar: React.FC<CustomTabBarProps> = ({
 
   return (
     <View style={styles.container}>
+      {/* Now playing: a bar above the footer whenever the Player has a song or sample loaded. Tap it to open the Player. */}
+      {currentSong ? (
+        <TouchableOpacity
+          activeOpacity={0.9}
+          style={styles.nowBar}
+          onPress={() => navigation.navigate('Player')}
+          accessibilityLabel={`Now playing ${currentSong.song_title}. Open the Player`}
+        >
+          {currentSong.song_image ? (
+            <Image source={{ uri: stillUrl(currentSong.song_image) ?? undefined }} style={styles.nowArt} />
+          ) : (
+            <View style={[styles.nowArt, styles.nowArtEmpty]}><Ionicons name="musical-notes" size={16} color="#fff" /></View>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.nowTitle} numberOfLines={1}>{currentSong.song_title}</Text>
+            {currentSong.artist_name ? <Text style={styles.nowSub} numberOfLines={1}>{currentSong.artist_name}</Text> : null}
+          </View>
+          <TouchableOpacity onPress={() => pauseSong()} hitSlop={12} style={styles.nowBtn} disabled={isLoading}>
+            {isLoading ? <ActivityIndicator color="#fff" size="small" /> : (
+              <Ionicons name={isPlaying ? 'pause' : 'play'} size={24} color="#fff" />
+            )}
+          </TouchableOpacity>
+          <View style={[styles.nowProgress, { width: `${duration > 0 ? Math.min(100, (progress / duration) * 100) : 0}%` }]} />
+        </TouchableOpacity>
+      ) : null}
       {/* Modern Compact Footer */}
       <LinearGradient
         colors={profileData.type === 'venue' 
@@ -171,6 +200,29 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: 'transparent',
   },
+  nowBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 8,
+    marginBottom: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: 'rgba(20, 18, 46, 0.94)',
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 10,
+  },
+  nowArt: { width: 36, height: 36, borderRadius: 6, backgroundColor: '#2a2882' },
+  nowArtEmpty: { alignItems: 'center', justifyContent: 'center' },
+  nowTitle: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  nowSub: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 1 },
+  nowBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  nowProgress: { position: 'absolute', left: 0, bottom: 0, height: 2, backgroundColor: '#ff00ff' },
   modernFooter: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -8 },

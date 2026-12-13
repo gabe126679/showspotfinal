@@ -22,7 +22,7 @@ function Preview({ uri }: { uri: string }) {
 }
 
 export default function ShortUploadForm({ visible, onClose, artistData }: Props) {
-  const { pauseSong } = useMusicPlayer();
+  const { pauseSong, isPlaying } = useMusicPlayer();
   const [myBands, setMyBands] = useState<any[]>([]);
   const [band, setBand] = useState<any | null>(null);
   const [vid, setVid] = useState<Picked | null>(null);
@@ -45,7 +45,7 @@ export default function ShortUploadForm({ visible, onClose, artistData }: Props)
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) { Alert.alert('Photos access needed', 'Allow ShowSpot to use your videos.'); return; }
     stopFeedAudio();
-    pauseSong();
+    if (isPlaying) pauseSong(); // pauseSong toggles, so only when something is playing
     const r = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: 'videos' as any,
       allowsEditing: true,                 // the iPhone trimmer: slide a 60-second window over a longer video

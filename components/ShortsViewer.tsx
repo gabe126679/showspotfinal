@@ -96,7 +96,7 @@ function ShortItem({ s, height, active, onMenu, clean, setClean }: {
 export default function ShortsViewer({ shorts, startIndex, myId, onClose, onRemoved, onUpdated }: Props) {
   const { height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { pauseSong } = useMusicPlayer();
+  const { pauseSong, isPlaying } = useMusicPlayer();
   const [index, setIndex] = useState(0);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const [clean, setClean] = useState(false);
@@ -109,7 +109,7 @@ export default function ShortsViewer({ shorts, startIndex, myId, onClose, onRemo
     if (!open) return;
     setIndex(startIndex ?? 0);
     stopFeedAudio();
-    pauseSong();
+    if (isPlaying) pauseSong(); // pauseSong toggles, so only when something is playing
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

@@ -2,7 +2,7 @@
   "expo": {
     "name": "ShowSpot",
     "slug": "showspot",
-    "version": "1.0.21",
+    "version": "1.0.22",
     "scheme": "showspot",
     "orientation": "portrait",
     "icon": "./assets/showspoticon.png",
@@ -14,7 +14,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.showspot.app",
-      "buildNumber": "35",
+      "buildNumber": "36",
       "supportsTablet": false,
       "requireFullScreen": true,
       "jsEngine": "jsc",
@@ -24,7 +24,7 @@
         ],
         "NSLocationWhenInUseUsageDescription": "ShowSpot uses your location to discover live music venues and shows near you.",
         "NSCameraUsageDescription": "ShowSpot needs camera access to let you upload profile photos and venue images.",
-        "NSPhotoLibraryUsageDescription": "ShowSpot needs access to your photos to let you upload profile and venue images.",
+        "NSPhotoLibraryUsageDescription": "ShowSpot needs access to your photos and videos so you can upload profile images, Stills and Shorts.",
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleURLTypes": [
           {

@@ -39,6 +39,7 @@ import { supabase } from '../lib/supabase';
 import { notificationService } from '../services/notificationService';
 import DocUploadForm from './DocUploadForm';
 import StillUploadForm from './StillUploadForm';
+import ShortUploadForm from './ShortUploadForm';
 import PostComposer from './PostComposer';
 import SongUploadForm from './SongUploadForm';
 import { ToastManager } from './Toast';
@@ -101,6 +102,7 @@ const Create = () => {
   const [uploadKind, setUploadKind] = useState<'song' | 'sample' | null>(null);
   const [docKind, setDocKind] = useState<'script' | 'score' | null>(null);
   const [stillOpen, setStillOpen] = useState(false);
+  const [shortOpen, setShortOpen] = useState(false);
   const [postOpen, setPostOpen] = useState(false);
   
   // Band formation states
@@ -967,6 +969,28 @@ const Create = () => {
                 <Text style={styles.optionTitle}>Upload a Still</Text>
                 <Text style={styles.optionDescription}>
                   Art you made, for flyers and covers. Always credited to you
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.optionCard}
+              onPress={() => setShortOpen(true)}
+              activeOpacity={0.75}
+            >
+              <LinearGradient
+                colors={[colors.primary.magenta, colors.primary.purple]}
+                style={styles.optionIconBadge}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              >
+                <Ionicons name="videocam-outline" size={24} color="#fff" />
+              </LinearGradient>
+              <View style={styles.optionTextGroup}>
+                <Text style={styles.optionTitle}>Upload a Short</Text>
+                <Text style={styles.optionDescription}>
+                  A video up to 60 seconds. Trim a longer one to the part you want
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
@@ -1888,6 +1912,11 @@ const Create = () => {
         visible={stillOpen}
         artistData={currentArtist}
         onClose={() => setStillOpen(false)}
+      />
+      <ShortUploadForm
+        visible={shortOpen}
+        artistData={currentArtist}
+        onClose={() => setShortOpen(false)}
       />
       <DocUploadForm
         visible={docKind !== null}

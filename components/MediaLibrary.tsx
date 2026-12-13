@@ -13,6 +13,8 @@ import DocSheet from './DocSheet';
 import { type Doc, DOC_COLUMNS, docImageUrl, docPrice, withNames } from '../utils/docs';
 import StillSheet from './StillSheet';
 import { type Still, searchStills, stillUrl } from '../utils/stills';
+import ShortsViewer from './ShortsViewer';
+import { type Short, loadShorts, fmtDuration } from '../utils/shorts';
 
 type Shelf = 'song' | 'sample' | 'script' | 'score' | 'still' | 'short';
 const SHELVES: { key: Shelf; label: string; ready: boolean }[] = [
@@ -21,7 +23,7 @@ const SHELVES: { key: Shelf; label: string; ready: boolean }[] = [
   { key: 'script', label: 'Scripts', ready: true },
   { key: 'score', label: 'Scores', ready: true },
   { key: 'still', label: 'Stills', ready: true },
-  { key: 'short', label: 'Shorts', ready: false },
+  { key: 'short', label: 'Shorts', ready: true },
 ];
 const isDocShelf = (s: Shelf): s is 'script' | 'score' => s === 'script' || s === 'score';
 
@@ -41,12 +43,21 @@ export default function MediaLibrary({ title }: { title?: string }) {
   const [stills, setStills] = useState<Still[]>([]);
   const [openStill, setOpenStill] = useState<Still | null>(null);
   const [loading, setLoading] = useState(false);
+  const [shorts, setShorts] = useState<Short[]>([]);
+  const [shortAt, setShortAt] = useState<number | null>(null);
   const [myId, setMyId] = useState<string | null>(null);
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setMyId(data?.session?.user?.id ?? null));
   }, []);
 
   const load = useCallback(async (kind: Shelf) => {
+    if (kind === 'short') {
+      setLoading(true);
+      try { setShorts(await loadShorts()); }
+      catch (e) { console.error('Shorts load failed:', e); setShorts([]); }
+      finally { setLoading(false); }
+      return;
+    }
     if (kind === 'still') {
       setLoading(true);
       try {
@@ -141,6 +152,31 @@ export default function MediaLibrary({ title }: { title?: string }) {
         <Text style={styles.empty}>{current.label} are coming soon.</Text>
       ) : loading ? (
         <ActivityIndicator color={colors.primary.magenta} style={{ marginTop: spacing.xl }} />
+      ) : shelf === 'short' ? (
+        shorts.length === 0 ? (
+          <Text style={styles.empty}>No Shorts yet. Artists can add them from the Create tab.</Text>
+        ) : shorts.map((sh, i) => (
+          <TouchableOpacity
+            key={sh.short_id}
+            style={styles.row}
+            onPress={() => setShortAt(i)}
+            onLongPress={() => myId && sh.uploader_id === myId ? setShortAt(i) : openSafetyMenu({ type: 'short', id: sh.short_id, name: sh.credit ? `${sh.credit}'s Short` : 'this Short' }, () => load(shelf))}
+            delayLongPress={400}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.art, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary.purple }]}>
+              <Ionicons name="videocam" size={22} color="#fff" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowTitle} numberOfLines={1}>{(sh.caption || '').split('\n')[0] || 'Short'}</Text>
+              <Text style={styles.rowSub} numberOfLines={1}>
+                {sh.credit}{sh.duration_s ? ` · ${fmtDuration(sh.duration_s)}` : ''}
+                {sh.created_at ? ` · ${new Date(sh.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}
+              </Text>
+            </View>
+            <Ionicons name="play" size={18} color={colors.primary.magenta} style={{ paddingHorizontal: spacing.sm }} />
+          </TouchableOpacity>
+        ))
       ) : shelf === 'still' ? (
         stills.length === 0 ? (
           <Text style={styles.empty}>No stills yet. Artists can add them from the Create tab.</Text>
@@ -241,6 +277,20 @@ export default function MediaLibrary({ title }: { title?: string }) {
           );
         })
       )}
+      <ShortsViewer
+        shorts={shorts}
+        startIndex={shortAt}
+        myId={myId}
+        onClose={() => setShortAt(null)}
+        onRemoved={(id) => {
+          setShorts(prev => {
+            const next = prev.filter(x => x.short_id !== id);
+            if (next.length === 0) setShortAt(null);
+            return next;
+          });
+        }}
+        onEdited={(id, caption) => setShorts(prev => prev.map(x => x.short_id === id ? { ...x, caption } : x))}
+      />
       <StillSheet
         still={openStill}
         isMine={!!myId && openStill?.uploader_id === myId}

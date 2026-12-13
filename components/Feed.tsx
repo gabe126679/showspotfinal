@@ -2,7 +2,7 @@
 // plus a caption. Every 4th slot is an upcoming show with its flyer and a Get tickets button.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, AppState, FlatList, Image, Share, StyleSheet, Text, TouchableOpacity, View,
+  ActionSheetIOS, ActivityIndicator, Alert, AppState, Platform, FlatList, Image, Share, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -160,6 +160,29 @@ export default function Feed({ active, topInset = 0 }: Props) {
     } catch { /* keep the optimistic state */ }
   };
 
+  const goTo = (pp: { artist_id?: string | null; band_id?: string | null }) => {
+    if (pp.band_id) navigation.navigate('BandPublicProfile', { band_id: pp.band_id });
+    else if (pp.artist_id) navigation.navigate('ArtistPublicProfile', { artist_id: pp.artist_id });
+  };
+
+  // One artist behind the post: go straight there. Several (someone else's Still, Sample or Short): ask which.
+  const seeArtists = (p: FeedPost) => {
+    const list = p.people?.length ? p.people : [];
+    if (list.length <= 1) { openProfile(p); return; }
+    const labels = list.map(x => `${x.name} (${x.role})`);
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { title: 'Who made this', options: [...labels, 'Cancel'], cancelButtonIndex: labels.length },
+        (i) => { if (i < list.length) goTo(list[i]); },
+      );
+    } else {
+      Alert.alert('Who made this', undefined, [
+        ...list.map((x, i) => ({ text: labels[i], onPress: () => goTo(x) })),
+        { text: 'Cancel', style: 'cancel' as const },
+      ]);
+    }
+  };
+
   const openProfile = (p: FeedPost) => {
     if (p.band_id) navigation.navigate('BandPublicProfile', { band_id: p.band_id });
     else if (p.artist_id) navigation.navigate('ArtistPublicProfile', { artist_id: p.artist_id });
@@ -260,9 +283,16 @@ export default function Feed({ active, topInset = 0 }: Props) {
             <Text style={styles.sound} numberOfLines={1}>{p.sample.title}</Text>
           </View>
         ) : null}
-        {p.art_credit ? <Text style={styles.credit}>Art: {p.art_credit}</Text> : null}
-        <TouchableOpacity style={styles.cta} onPress={() => openProfile(p)}>
-          <Text style={styles.ctaText}>{p.linked_song_id ? 'Listen to the full song' : `See ${p.band_id ? 'the band' : 'the artist'}`}</Text>
+        {p.art_credit ? (
+          <TouchableOpacity
+            onPress={() => { const a = p.people?.find(x => /Picture|Cover/.test(x.role)); if (a) goTo(a); }}
+            hitSlop={6}
+          >
+            <Text style={styles.credit}>Art: {p.art_credit}</Text>
+          </TouchableOpacity>
+        ) : null}
+        <TouchableOpacity style={styles.cta} onPress={() => p.linked_song_id ? openProfile(p) : seeArtists(p)}>
+          <Text style={styles.ctaText}>{p.linked_song_id ? 'Listen to the full song' : (p.people?.length ?? 0) > 1 ? 'See the artists' : `See ${p.band_id ? 'the band' : 'the artist'}`}</Text>
         </TouchableOpacity>
       </View>}
     </View>

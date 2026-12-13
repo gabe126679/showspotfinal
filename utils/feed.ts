@@ -4,6 +4,9 @@ import { getBlockedIds } from './safety';
 import { stillUrl } from './stills';
 import { shortUrl } from './shorts';
 
+/** Someone who made part of a post (the poster, the Still's artist, the Sample's or Short's artist). */
+export type PostPerson = { role: string; name: string; artist_id?: string | null; band_id?: string | null };
+
 export type FeedPost = {
   kind: 'post';
   key: string;
@@ -18,6 +21,7 @@ export type FeedPost = {
   caption?: string | null;
   sample?: { song_id: string; title: string; url: string } | null;
   linked_song_id?: string | null;
+  people: PostPerson[];     // more than one = "See the artist" asks which
   like_count: number;
   liked: boolean;
   created_at: string;
@@ -56,7 +60,7 @@ export async function loadPosts(before?: string, limit = 12): Promise<FeedPost[]
   const visible = rows.filter((r: any) => !blocked.has(String(r.artist_id)) && !blocked.has(String(r.band_id)) && !blocked.has(String(r.uploader_id)));
   const shortIds = [...new Set(visible.map((r: any) => r.short_id).filter(Boolean))];
   const { data: shortRows } = shortIds.length
-    ? await supabase.from('shorts').select('short_id, video_path, has_audio, cover_path, cover_still_id, short_status').in('short_id', shortIds)
+    ? await supabase.from('shorts').select('short_id, video_path, has_audio, cover_path, cover_still_id, short_status, artist_id, band_id').in('short_id', shortIds)
     : { data: [] as any[] };
   const shortMap = new Map((shortRows || []).filter((x: any) => x.short_status === 'active').map((x: any) => [x.short_id, x]));
   const stillIds = [...new Set([
@@ -71,15 +75,31 @@ export async function loadPosts(before?: string, limit = 12): Promise<FeedPost[]
 
   const [stills, samples, artists, bands, likes] = await Promise.all([
     stillIds.length ? supabase.from('stills').select('still_id, image_path, artist_id, band_id').in('still_id', stillIds) : Promise.resolve({ data: [] as any[] }),
-    sampleIds.length ? supabase.from('songs').select('song_id, song_title, song_file').in('song_id', sampleIds) : Promise.resolve({ data: [] as any[] }),
+    sampleIds.length ? supabase.from('songs').select('song_id, song_title, song_file, artist_id, band_id').in('song_id', sampleIds) : Promise.resolve({ data: [] as any[] }),
     artistIds.length ? supabase.from('artists').select('artist_id, artist_name').in('artist_id', artistIds) : Promise.resolve({ data: [] as any[] }),
     bandIds.length ? supabase.from('bands').select('band_id, band_name').in('band_id', bandIds) : Promise.resolve({ data: [] as any[] }),
     uid ? supabase.from('post_likes').select('post_id').eq('user_id', uid).in('post_id', visible.map((r: any) => r.post_id)) : Promise.resolve({ data: [] as any[] }),
   ]);
   const stillMap = new Map((stills.data || []).map((x: any) => [x.still_id, x]));
   const sampleMap = new Map((samples.data || []).map((x: any) => [x.song_id, x]));
-  const an = new Map((artists.data || []).map((x: any) => [x.artist_id, x.artist_name]));
-  const bn = new Map((bands.data || []).map((x: any) => [x.band_id, x.band_name]));
+  const an = new Map<string, string>((artists.data || []).map((x: any) => [x.artist_id, x.artist_name]));
+  const bn = new Map<string, string>((bands.data || []).map((x: any) => [x.band_id, x.band_name]));
+  // names for artists/bands behind a Still, Sample or Short that aren't the poster
+  const parts = [...(stills.data || []), ...(samples.data || []), ...(shortRows || [])] as any[];
+  const moreA = [...new Set(parts.filter(x => x.artist_id && !x.band_id && !an.has(x.artist_id)).map(x => x.artist_id))];
+  const moreB = [...new Set(parts.filter(x => x.band_id && !bn.has(x.band_id)).map(x => x.band_id))];
+  const [ma, mb] = await Promise.all([
+    moreA.length ? supabase.from('artists').select('artist_id, artist_name').in('artist_id', moreA) : Promise.resolve({ data: [] as any[] }),
+    moreB.length ? supabase.from('bands').select('band_id, band_name').in('band_id', moreB) : Promise.resolve({ data: [] as any[] }),
+  ]);
+  (ma.data || []).forEach((x: any) => an.set(x.artist_id, x.artist_name));
+  (mb.data || []).forEach((x: any) => bn.set(x.band_id, x.band_name));
+  const personOf = (role: string, o: any): PostPerson | null => {
+    if (!o) return null;
+    if (o.band_id) return bn.get(o.band_id) ? { role, name: bn.get(o.band_id)!, band_id: o.band_id } : null;
+    if (o.artist_id) return an.get(o.artist_id) ? { role, name: an.get(o.artist_id)!, artist_id: o.artist_id } : null;
+    return null;
+  };
   const liked = new Set((likes.data || []).map((x: any) => x.post_id));
 
   // credit for stills that belong to someone else
@@ -100,6 +120,18 @@ export async function loadPosts(before?: string, limit = 12): Promise<FeedPost[]
     const img = sh ? (sh.cover_still_id ? stillUrl(st?.image_path) : stillUrl(sh.cover_path)) : stillUrl(st?.image_path);
     if (!img && !sh) return [];
     const creditStill = sh ? sh.cover_still_id : r.still_id;
+    // Everyone behind this post, the poster first; the same artist/band is listed once
+    const people: PostPerson[] = [];
+    const add = (pp: PostPerson | null) => {
+      if (!pp) return;
+      const dup = people.find(x => (pp.band_id && x.band_id === pp.band_id) || (pp.artist_id && x.artist_id === pp.artist_id));
+      if (dup) { if (!dup.role.includes(pp.role)) dup.role += ` · ${pp.role}`; return; }
+      people.push(pp);
+    };
+    add(personOf('Posted it', r));
+    if (sh) add(personOf('Short', sh));
+    add(personOf(sh ? 'Cover' : 'Picture', st));
+    if (r.sample_id) add(personOf('Sound', sampleMap.get(r.sample_id)));
     const sm = r.sample_id ? sampleMap.get(r.sample_id) : null;
     return [{
       kind: 'post', key: `p_${r.post_id}`, post_id: r.post_id, image: img ?? '',
@@ -109,7 +141,7 @@ export async function loadPosts(before?: string, limit = 12): Promise<FeedPost[]
       artist_id: r.artist_id, band_id: r.band_id, uploader_id: r.uploader_id,
       caption: r.caption,
       sample: sm ? { song_id: sm.song_id, title: sm.song_title, url: audioUrl(sm.song_file) } : null,
-      linked_song_id: r.linked_song_id, like_count: r.like_count ?? 0, liked: liked.has(r.post_id), created_at: r.created_at,
+      linked_song_id: r.linked_song_id, people, like_count: r.like_count ?? 0, liked: liked.has(r.post_id), created_at: r.created_at,
     }];
   });
 }

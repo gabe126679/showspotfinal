@@ -90,6 +90,7 @@ const ARTIST_TABS: TabData[] = [
   { id: "albums", title: "albums", expanded: false },
   { id: "samples", title: "samples", expanded: false },
   { id: "stills", title: "stills", expanded: false },
+  { id: "shorts", title: "shorts", expanded: false },
   { id: "bands", title: "bands", expanded: false },
   { id: "info", title: "artist info", expanded: false },
 ];
@@ -967,9 +968,10 @@ const ArtistPublicProfile: React.FC<ArtistPublicProfileProps> = ({ route }) => {
 
       case 'samples':
       case 'stills':
+      case 'shorts':
         return (
           <View style={styles.tabContent}>
-            <ProfileMedia kind={tabId === 'samples' ? 'sample' : 'still'} artistId={artist_id} />
+            <ProfileMedia kind={tabId === 'samples' ? 'sample' : tabId === 'shorts' ? 'short' : 'still'} artistId={artist_id} />
           </View>
         );
 

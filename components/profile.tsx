@@ -25,6 +25,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../App";
 import { useRouter } from "expo-router";
 import { supabase } from "../lib/supabase";
+import ProfileMedia from './ProfileMedia';
 import ProfileInfoView from './ProfileInfoView';
 import ProfileInfoEditor from './ProfileInfoEditor';
 import { infoFromRow } from '../utils/profileInfo';
@@ -119,6 +120,8 @@ const ARTIST_TABS: TabData[] = [
   { id: "performedShows", title: "performed shows", expanded: false },
   { id: "songs", title: "songs", expanded: false },
   { id: "albums", title: "albums", expanded: false },
+  { id: "shorts", title: "shorts", expanded: false },
+  { id: "stills", title: "stills", expanded: false },
   { id: "bands", title: "bands", expanded: false },
   { id: "info", title: "artist info", expanded: false },
 ];
@@ -2304,6 +2307,10 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
                         );
                       })}
                     </ScrollView>
+                  ) : (tab.id === "shorts" || tab.id === "stills") && artistData?.artist_id ? (
+                    <View style={{ paddingHorizontal: 12 }}>
+                      <ProfileMedia kind={tab.id === "shorts" ? 'short' : 'still'} artistId={artistData.artist_id} />
+                    </View>
                   ) : tab.id === "info" ? (
                     <View style={styles.infoContent}>
                       {activeProfile === 'artist' ? (

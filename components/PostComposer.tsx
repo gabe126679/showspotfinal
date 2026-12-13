@@ -1,6 +1,6 @@
-// Make a feed post: a Still (full screen; tall 9:16 images look best) + one of your Samples + a caption.
+// Make a feed post: a Still (full screen; tall 9:16 images look best) or one of your Shorts, + a Sample (unless the Short has its own sound) + a caption.
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,14 +8,59 @@ import { supabase } from '../lib/supabase';
 import StillPicker from './StillPicker';
 import StillUploadForm from './StillUploadForm';
 import { type Still, stillUrl } from '../utils/stills';
+import { fmtDuration, loadMyShorts, type Short } from '../utils/shorts';
 
 type Props = { visible: boolean; onClose: (posted?: boolean) => void; artistData: any };
 type Track = { song_id: string; song_title: string; song_kind?: string | null; band_id?: string | null };
+
+function ShortPicker({ visible, artistId, bandId, onClose, onPick }: {
+  visible: boolean; artistId?: string; bandId?: string | null; onClose: () => void; onPick: (s: Short) => void;
+}) {
+  const [rows, setRows] = useState<Short[]>([]);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (!visible) return;
+    setLoading(true);
+    loadMyShorts({ artistId, bandId }).then(setRows).catch(() => setRows([])).finally(() => setLoading(false));
+  }, [visible, artistId, bandId]);
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16 }}>
+          <TouchableOpacity onPress={onClose} hitSlop={10}><Ionicons name="close" size={24} color="#2a2882" /></TouchableOpacity>
+          <Text style={{ fontSize: 18, fontWeight: '700', color: '#2a2882' }}>Pick a Short</Text>
+          <View style={{ width: 24 }} />
+        </View>
+        {loading ? <ActivityIndicator style={{ marginTop: 30 }} color="#ff00ff" /> : (
+          <FlatList
+            data={rows}
+            keyExtractor={(s) => s.short_id}
+            numColumns={3}
+            contentContainerStyle={{ padding: 6 }}
+            ListEmptyComponent={<Text style={{ textAlign: 'center', color: '#777', marginTop: 30, paddingHorizontal: 24 }}>No Shorts yet. Upload one from the Create tab.</Text>}
+            renderItem={({ item }) => (
+              <TouchableOpacity style={{ flex: 1 / 3, padding: 4 }} onPress={() => onPick(item)} activeOpacity={0.8}>
+                {item.cover ? <Image source={{ uri: item.cover }} style={styles.shortTile} /> : (
+                  <View style={[styles.shortTile, { backgroundColor: '#2a2882', alignItems: 'center', justifyContent: 'center' }]}><Ionicons name="videocam" size={24} color="#fff" /></View>
+                )}
+                <Text style={{ fontSize: 11, color: '#666', marginTop: 2 }} numberOfLines={1}>
+                  {fmtDuration(item.duration_s)}{item.has_audio === false ? ' · no sound' : ''}{item.caption ? ` · ${item.caption}` : ''}
+                </Text>
+              </TouchableOpacity>
+            )}
+          />
+        )}
+      </SafeAreaView>
+    </Modal>
+  );
+}
 
 export default function PostComposer({ visible, onClose, artistData }: Props) {
   const [myBands, setMyBands] = useState<any[]>([]);
   const [band, setBand] = useState<any | null>(null);
   const [still, setStill] = useState<Still | null>(null);
+  const [short, setShort] = useState<Short | null>(null);
+  const [pickingShort, setPickingShort] = useState(false);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [sample, setSample] = useState<Track | null>(null);
   const [linked, setLinked] = useState<Track | null>(null);
@@ -26,7 +71,7 @@ export default function PostComposer({ visible, onClose, artistData }: Props) {
 
   useEffect(() => {
     if (!visible) return;
-    setStill(null); setSample(null); setLinked(null); setCaption(''); setBand(null);
+    setStill(null); setShort(null); setSample(null); setLinked(null); setCaption(''); setBand(null);
     if (!artistData?.artist_id) return;
     supabase.from('bands').select('band_id, band_name, band_members').contains('band_members', [artistData.artist_id])
       .then(({ data }) => setMyBands(data || []));
@@ -38,18 +83,21 @@ export default function PostComposer({ visible, onClose, artistData }: Props) {
     let q = supabase.from('songs').select('song_id, song_title, song_kind, band_id').eq('song_status', 'active').order('created_at', { ascending: false }).limit(100);
     q = band ? q.eq('band_id', band.band_id) : q.eq('artist_id', artistData.artist_id).is('band_id', null);
     q.then(({ data }) => setTracks((data as Track[]) || []));
-    setSample(null); setLinked(null);
+    setSample(null); setLinked(null); setShort(null);
   }, [visible, band?.band_id, artistData?.artist_id]);
+
+  const shortHasSound = !!short && short.has_audio !== false;
 
   const samples = tracks.filter(t => t.song_kind === 'sample');
   const songs = tracks.filter(t => t.song_kind !== 'sample');
 
   const post = async () => {
-    if (!still) { Alert.alert('Pick a Still', 'Every post needs a picture from Stills.'); return; }
+    if (!still && !short) { Alert.alert('Pick a picture or a Short', 'Every post needs a Still or one of your Shorts.'); return; }
     setSaving(true);
     try {
       const { error } = await supabase.rpc('create_post', {
-        p_still_id: still.still_id, p_sample_id: sample?.song_id ?? null, p_caption: caption,
+        p_still_id: short ? null : still?.still_id ?? null, p_short_id: short?.short_id ?? null,
+        p_sample_id: shortHasSound ? null : sample?.song_id ?? null, p_caption: caption,
         p_band_id: band?.band_id ?? null, p_linked_song_id: linked?.song_id ?? null,
       });
       if (error) throw error;
@@ -83,7 +131,7 @@ export default function PostComposer({ visible, onClose, artistData }: Props) {
         </LinearGradient>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
           <ScrollView style={styles.form} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-            <Text style={styles.intro}>Your art, full screen on the Home feed, with one of your Samples playing and a caption. Tall pictures (9:16, like Instagram Reels) fill the screen best.</Text>
+            <Text style={styles.intro}>Your art or one of your Shorts, full screen on the Home feed, with a caption. Stills (and silent Shorts) can have one of your Samples playing. Tall pictures (9:16) fill the screen best.</Text>
 
             {myBands.length > 0 && (
               <View style={styles.group}>
@@ -102,22 +150,28 @@ export default function PostComposer({ visible, onClose, artistData }: Props) {
             )}
 
             <View style={styles.group}>
-              <Text style={styles.label}>Picture</Text>
+              <Text style={styles.label}>Picture or Short</Text>
               <View style={styles.stillRow}>
-                {still ? <Image source={{ uri: stillUrl(still.image_path)! }} style={styles.stillThumb} /> : (
+                {short ? (
+                  short.cover ? <Image source={{ uri: short.cover }} style={styles.stillThumb} /> : (
+                    <View style={[styles.stillThumb, styles.stillEmpty, { backgroundColor: '#2a2882' }]}><Ionicons name="videocam" size={28} color="#fff" /></View>
+                  )
+                ) : still ? <Image source={{ uri: stillUrl(still.image_path)! }} style={styles.stillThumb} /> : (
                   <View style={[styles.stillThumb, styles.stillEmpty]}><Ionicons name="image-outline" size={28} color="#2a2882" /></View>
                 )}
                 <View style={{ flex: 1, gap: 8 }}>
                   <TouchableOpacity style={styles.smallBtn} onPress={() => setPicking(true)}><Text style={styles.smallBtnText}>Choose from Stills</Text></TouchableOpacity>
                   <TouchableOpacity style={styles.smallBtn} onPress={() => setUploading(true)}><Text style={styles.smallBtnText}>Upload a new Still</Text></TouchableOpacity>
-                  {still?.credit ? <Text style={styles.hint}>Art: {still.credit}</Text> : null}
+                  <TouchableOpacity style={styles.smallBtn} onPress={() => setPickingShort(true)}><Text style={styles.smallBtnText}>Use one of your Shorts</Text></TouchableOpacity>
+                  {short ? <Text style={styles.hint}>Short · {fmtDuration(short.duration_s)}{short.has_audio === false ? ' · no sound' : ''}</Text>
+                    : still?.credit ? <Text style={styles.hint}>Art: {still.credit}</Text> : null}
                 </View>
               </View>
             </View>
 
             <View style={styles.group}>
               <Text style={styles.label}>Sound (one of your Samples)</Text>
-              {samples.length ? <Pick list={samples} value={sample} onPick={setSample} none="No sound" />
+              {shortHasSound ? <Text style={styles.hint}>This Short plays its own sound.</Text> : samples.length ? <Pick list={samples} value={sample} onPick={setSample} none="No sound" />
                 : <Text style={styles.hint}>No Samples yet{band ? ` for ${band.band_name}` : ''}. Upload one from the Create tab to add sound.</Text>}
             </View>
 
@@ -134,12 +188,19 @@ export default function PostComposer({ visible, onClose, artistData }: Props) {
               </View>
             )}
 
-            <TouchableOpacity style={[styles.save, (saving || !still) && { opacity: 0.5 }]} onPress={post} disabled={saving}>
+            <TouchableOpacity style={[styles.save, (saving || (!still && !short)) && { opacity: 0.5 }]} onPress={post} disabled={saving}>
               {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Post to the feed</Text>}
             </TouchableOpacity>
           </ScrollView>
         </KeyboardAvoidingView>
-        <StillPicker visible={picking} title="Pick a picture" onClose={() => setPicking(false)} onPick={(s) => { setStill(s); setPicking(false); }} />
+        <StillPicker visible={picking} title="Pick a picture" onClose={() => setPicking(false)} onPick={(s) => { setStill(s); setShort(null); setPicking(false); }} />
+        <ShortPicker
+          visible={pickingShort}
+          artistId={artistData?.artist_id}
+          bandId={band?.band_id ?? null}
+          onClose={() => setPickingShort(false)}
+          onPick={(sh) => { setShort(sh); setStill(null); if (!caption.trim() && sh.caption) setCaption(sh.caption); setPickingShort(false); }}
+        />
         <StillUploadForm
           visible={uploading}
           artistData={artistData}
@@ -150,6 +211,7 @@ export default function PostComposer({ visible, onClose, artistData }: Props) {
             const { data: s } = await supabase.auth.getSession();
             const { data } = await supabase.from('stills').select('still_id, image_path, title, artist_id, band_id, uploader_id, share_mode, created_at')
               .eq('uploader_id', s?.session?.user.id ?? '').order('created_at', { ascending: false }).limit(1);
+            if (data?.[0]) setShort(null);
             if (data?.[0]) setStill({ ...(data[0] as Still), credit: band?.band_name ?? artistData?.artist_name });
           }}
         />
@@ -177,6 +239,7 @@ const styles = StyleSheet.create({
   chipTextOn: { color: '#fff' },
   stillRow: { flexDirection: 'row', gap: 14, alignItems: 'center' },
   stillThumb: { width: 90, height: 160, borderRadius: 10 },
+  shortTile: { width: '100%', aspectRatio: 9 / 16, borderRadius: 8, backgroundColor: '#eee' },
   stillEmpty: { backgroundColor: '#f1f1f6', alignItems: 'center', justifyContent: 'center' },
   smallBtn: { borderWidth: 1.5, borderColor: '#2a2882', borderRadius: 999, paddingVertical: 9, alignItems: 'center' },
   smallBtnText: { color: '#2a2882', fontWeight: '700' },

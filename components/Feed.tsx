@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import FullImageViewer from './FullImageViewer';
 import { supabase } from '../lib/supabase';
 import { useMusicPlayer } from './player';
@@ -29,6 +30,28 @@ export function stopFeedAudio() {
 }
 
 type Props = { active: boolean; topInset?: number };
+
+// A post made from a Short: only the post on screen gets a video player (saves data); the cover shows until it's ready.
+function FeedVideo({ url, playing, muted, cover }: { url: string; playing: boolean; muted: boolean; cover: string }) {
+  const player = useVideoPlayer(url, p => { p.loop = true; });
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const sub = player.addListener('statusChange', ({ status }) => { if (status === 'readyToPlay') setReady(true); });
+    return () => sub.remove();
+  }, [player]);
+  useEffect(() => {
+    try {
+      player.muted = muted;
+      if (playing) player.play(); else player.pause();
+    } catch { /* released */ }
+  }, [playing, muted, player]);
+  return (
+    <>
+      {cover && !ready ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
+      <VideoView player={player} style={[StyleSheet.absoluteFill, !ready && { opacity: 0 }]} contentFit="contain" nativeControls={false} />
+    </>
+  );
+}
 
 export default function Feed({ active, topInset = 0 }: Props) {
   const navigation = useNavigation<any>();
@@ -87,6 +110,8 @@ export default function Feed({ active, topInset = 0 }: Props) {
   // Unmuted feed sound pauses the Player; starting the Player pauses the feed.
   useEffect(() => {
     const item = items[current];
+    // A Short with its own sound: unmuted, it pauses the Player like a Sample does
+    if (active && appActive && !paused && !muted && item?.kind === 'post' && item.video?.hasAudio && isPlayingRef.current) pauseSong();
     const sample = active && appActive && !paused && item?.kind === 'post' ? item.sample : null;
     if (!sample?.url) { stopFeedAudio(); return; }
     try {
@@ -143,7 +168,7 @@ export default function Feed({ active, topInset = 0 }: Props) {
   // Your own post: ⋯ → Delete post → confirm (never one tap)
   const ownPostMenu = (p: FeedPost) => {
     Alert.alert('Your post', undefined, [
-      { text: 'View picture', onPress: () => setFullImage(p.image) },
+      ...(p.video || !p.image ? [] : [{ text: 'View picture', onPress: () => setFullImage(p.image) }]),
       { text: 'Delete post', style: 'destructive', onPress: () =>
         Alert.alert('Delete this post?', 'It will be removed from the feed. Your Still and Sample stay in your library.', [
           { text: 'Cancel', style: 'cancel' },
@@ -166,7 +191,7 @@ export default function Feed({ active, topInset = 0 }: Props) {
   const renderPost = (p: FeedPost, isCurrent: boolean) => (
     <View style={{ height }}>
       {/* not 9:16? the blurred copy fills the screen behind it */}
-      <Image source={{ uri: p.image }} style={StyleSheet.absoluteFill} blurRadius={30} resizeMode="cover" />
+      {p.image ? <Image source={{ uri: p.image }} style={StyleSheet.absoluteFill} blurRadius={30} resizeMode="cover" /> : null}
       <TouchableOpacity
         activeOpacity={1}
         style={StyleSheet.absoluteFill}
@@ -175,8 +200,17 @@ export default function Feed({ active, topInset = 0 }: Props) {
         onPressOut={() => setClean(false)}
         delayLongPress={250}
       >
-        <Image source={{ uri: p.image }} style={StyleSheet.absoluteFill} resizeMode="contain" />
-        {isCurrent && paused && p.sample && (
+        {p.video && isCurrent ? (
+          <FeedVideo
+            url={p.video.url}
+            cover={p.image}
+            playing={active && appActive && !paused}
+            muted={muted || !p.video.hasAudio || isPlaying}
+          />
+        ) : p.image ? (
+          <Image source={{ uri: p.image }} style={StyleSheet.absoluteFill} resizeMode="contain" />
+        ) : null}
+        {isCurrent && paused && (p.sample || p.video) && (
           <View style={styles.pauseBadge} pointerEvents="none">
             <Ionicons name="play" size={44} color="#fff" />
           </View>
@@ -192,14 +226,16 @@ export default function Feed({ active, topInset = 0 }: Props) {
         <TouchableOpacity style={styles.sideBtn} onPress={() => Share.share({ message: `${p.by} on ShowSpot${p.caption ? `: ${p.caption}` : ''}\n${APP_LINK}` })}>
           <Ionicons name="paper-plane-outline" size={28} color="#fff" />
         </TouchableOpacity>
-        {p.sample && (
+        {(p.sample || p.video?.hasAudio) && (
           <TouchableOpacity style={styles.sideBtn} onPress={() => setMuted(m => !m)}>
             <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={28} color="#fff" />
           </TouchableOpacity>
         )}
-        <TouchableOpacity style={styles.sideBtn} onPress={() => setFullImage(p.image)}>
-          <Ionicons name="expand-outline" size={26} color="#fff" />
-        </TouchableOpacity>
+        {!p.video && p.image ? (
+          <TouchableOpacity style={styles.sideBtn} onPress={() => setFullImage(p.image)}>
+            <Ionicons name="expand-outline" size={26} color="#fff" />
+          </TouchableOpacity>
+        ) : null}
         <TouchableOpacity
           style={styles.sideBtn}
           onPress={() => p.uploader_id === myId ? ownPostMenu(p) : openSafetyMenu({ type: 'post', id: p.post_id, name: `${p.by}'s post` }, () => load(true))}
@@ -273,7 +309,7 @@ export default function Feed({ active, topInset = 0 }: Props) {
         <View style={[styles.empty, { paddingTop: topInset + 40 }]}>
           <Ionicons name="images-outline" size={44} color="#ff00ff" />
           <Text style={styles.emptyTitle}>The feed is warming up</Text>
-          <Text style={styles.emptyText}>Artists: make a post from the Create tab with one of your Stills and a Sample. Upcoming shows show up here too.</Text>
+          <Text style={styles.emptyText}>Artists: make a post from the Create tab with a Still and a Sample, or one of your Shorts. Upcoming shows show up here too.</Text>
         </View>
       ) : (
         <FlatList

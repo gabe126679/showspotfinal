@@ -946,7 +946,7 @@ const Create = () => {
               <View style={styles.optionTextGroup}>
                 <Text style={styles.optionTitle}>Make a post</Text>
                 <Text style={styles.optionDescription}>
-                  One of your Stills, full screen on the Home feed, with a Sample and a caption
+                  A Still with a Sample, or one of your Shorts, full screen on the Home feed
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />

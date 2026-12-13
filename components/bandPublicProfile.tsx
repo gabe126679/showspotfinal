@@ -114,6 +114,7 @@ const BAND_TABS: TabData[] = [
   { id: "albums", title: "albums", expanded: false },
   { id: "samples", title: "samples", expanded: false },
   { id: "stills", title: "stills", expanded: false },
+  { id: "shorts", title: "shorts", expanded: false },
   { id: "members", title: "members", expanded: false },
   { id: "info", title: "band info", expanded: false },
 ];
@@ -1188,9 +1189,10 @@ const BandPublicProfile: React.FC<BandPublicProfileProps> = ({ route }) => {
         );
       case 'samples':
       case 'stills':
+      case 'shorts':
         return (
           <View style={styles.tabContent}>
-            <ProfileMedia kind={tab.id === 'samples' ? 'sample' : 'still'} bandId={band_id} />
+            <ProfileMedia kind={tab.id === 'samples' ? 'sample' : tab.id === 'shorts' ? 'short' : 'still'} bandId={band_id} />
           </View>
         );
 

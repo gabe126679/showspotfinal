@@ -2,14 +2,15 @@
 // Tap to pause/play, press and hold for a clean view, ⋯ for delete (yours) or report/block (others).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActionSheetIOS, Alert, AppState, FlatList, Modal, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions,
+  ActionSheetIOS, Alert, AppState, FlatList, Image, Modal, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { supabase } from '../lib/supabase';
 import { openSafetyMenu } from '../utils/safety';
-import { confirmDeleteShort, shortUrl, type Short } from '../utils/shorts';
+import { confirmDeleteShort, postShortToFeed, shortUrl, type Short } from '../utils/shorts';
+import { ShortCoverModal } from './ShortCoverChooser';
 import { stopFeedAudio } from './Feed';
 import { useMusicPlayer } from './player';
 
@@ -19,14 +20,14 @@ type Props = {
   myId: string | null;
   onClose: () => void;
   onRemoved: (id: string) => void;    // deleted or blocked
-  onEdited: (id: string, caption: string | null) => void;
+  onUpdated: (id: string, patch: Partial<Short>) => void;
 };
 
 function ShortItem({ s, height, active, onMenu, clean, setClean }: {
   s: Short; height: number; active: boolean; onMenu: () => void; clean: boolean; setClean: (v: boolean) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const player = useVideoPlayer(shortUrl(s.video_path), p => { p.loop = true; });
+  const player = useVideoPlayer(shortUrl(s.video_path), p => { p.loop = true; p.muted = s.has_audio === false; });
   const [paused, setPaused] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -50,7 +51,8 @@ function ShortItem({ s, height, active, onMenu, clean, setClean }: {
 
   return (
     <View style={{ height, backgroundColor: '#000' }}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />
+      {s.cover && (loading || !active) ? <Image source={{ uri: s.cover }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : null}
+      <VideoView player={player} style={[StyleSheet.absoluteFill, (loading || !active) && s.cover ? { opacity: 0 } : null]} contentFit="contain" nativeControls={false} />
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={() => setPaused(p => !p)}
@@ -72,7 +74,10 @@ function ShortItem({ s, height, active, onMenu, clean, setClean }: {
             <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
           </TouchableOpacity>
           <View style={[styles.bottom, { paddingBottom: insets.bottom + 24 }]} pointerEvents="box-none">
-            <Text style={styles.credit}>{s.credit}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={styles.credit}>{s.credit}</Text>
+              {s.has_audio === false && <Ionicons name="volume-mute" size={14} color="rgba(255,255,255,0.7)" />}
+            </View>
             {caption ? (
               <Text style={styles.caption} numberOfLines={expanded ? undefined : 2}>{caption}</Text>
             ) : null}
@@ -88,13 +93,14 @@ function ShortItem({ s, height, active, onMenu, clean, setClean }: {
   );
 }
 
-export default function ShortsViewer({ shorts, startIndex, myId, onClose, onRemoved, onEdited }: Props) {
+export default function ShortsViewer({ shorts, startIndex, myId, onClose, onRemoved, onUpdated }: Props) {
   const { height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { pauseSong } = useMusicPlayer();
   const [index, setIndex] = useState(0);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const [clean, setClean] = useState(false);
+  const [coverFor, setCoverFor] = useState<Short | null>(null);
   const listRef = useRef<FlatList<Short>>(null);
   const open = startIndex !== null;
 
@@ -123,22 +129,28 @@ export default function ShortsViewer({ shorts, startIndex, myId, onClose, onRemo
     Alert.prompt('Edit caption', undefined, async (text) => {
       const { error } = await supabase.rpc('update_my_short', { p_short_id: s.short_id, p_caption: text ?? '' });
       if (error) { Alert.alert("Couldn't save", error.message); return; }
-      onEdited(s.short_id, (text ?? '').trim() || null);
+      onUpdated(s.short_id, { caption: (text ?? '').trim() || null });
     }, 'plain-text', s.caption ?? '');
   };
 
   const menu = useCallback((s: Short) => {
     if (isMine(s)) {
-      const opts = ['Edit caption', 'Delete Short', 'Cancel'];
+      const opts = ['Post to the Home feed', 'Change cover', 'Edit caption', 'Delete Short', 'Cancel'];
       const run = (i: number) => {
-        if (i === 0) editCaption(s);
-        if (i === 1) confirmDeleteShort(s, () => onRemoved(s.short_id));
+        if (i === 0) {
+          postShortToFeed(s)
+            .then(() => Alert.alert('Posted', 'Your Short is on the Home feed.'))
+            .catch((e: any) => Alert.alert("Couldn't post", e?.message ?? 'Try again.'));
+        }
+        if (i === 1) setCoverFor(s);
+        if (i === 2) editCaption(s);
+        if (i === 3) confirmDeleteShort(s, () => onRemoved(s.short_id));
       };
       if (Platform.OS === 'ios') {
-        ActionSheetIOS.showActionSheetWithOptions({ options: opts, cancelButtonIndex: 2, destructiveButtonIndex: 1 }, run);
+        ActionSheetIOS.showActionSheetWithOptions({ options: opts, cancelButtonIndex: 4, destructiveButtonIndex: 3 }, run);
       } else {
         Alert.alert('Your Short', undefined, [
-          { text: 'Delete Short', style: 'destructive', onPress: () => run(1) },
+          { text: 'Delete Short', style: 'destructive', onPress: () => run(3) },
           { text: 'Cancel', style: 'cancel' },
         ]);
       }
@@ -184,6 +196,14 @@ export default function ShortsViewer({ shorts, startIndex, myId, onClose, onRemo
           </TouchableOpacity>
         )}
       </View>
+      <ShortCoverModal
+        visible={!!coverFor}
+        videoUri={coverFor ? shortUrl(coverFor.video_path) : null}
+        seconds={coverFor?.duration_s ?? null}
+        shortId={coverFor?.short_id ?? null}
+        onClose={() => setCoverFor(null)}
+        onSaved={(url) => { if (coverFor) onUpdated(coverFor.short_id, { cover: url }); }}
+      />
     </Modal>
   );
 }

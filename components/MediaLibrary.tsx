@@ -164,9 +164,11 @@ export default function MediaLibrary({ title }: { title?: string }) {
             delayLongPress={400}
             activeOpacity={0.8}
           >
-            <View style={[styles.art, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary.purple }]}>
-              <Ionicons name="videocam" size={22} color="#fff" />
-            </View>
+            {sh.cover ? <Image source={{ uri: sh.cover }} style={styles.art} /> : (
+              <View style={[styles.art, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary.purple }]}>
+                <Ionicons name="videocam" size={22} color="#fff" />
+              </View>
+            )}
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle} numberOfLines={1}>{(sh.caption || '').split('\n')[0] || 'Short'}</Text>
               <Text style={styles.rowSub} numberOfLines={1}>
@@ -289,7 +291,7 @@ export default function MediaLibrary({ title }: { title?: string }) {
             return next;
           });
         }}
-        onEdited={(id, caption) => setShorts(prev => prev.map(x => x.short_id === id ? { ...x, caption } : x))}
+        onUpdated={(id, patch) => setShorts(prev => prev.map(x => x.short_id === id ? { ...x, ...patch } : x))}
       />
       <StillSheet
         still={openStill}

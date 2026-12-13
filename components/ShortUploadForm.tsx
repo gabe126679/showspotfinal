@@ -8,7 +8,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { supabase } from '../lib/supabase';
 import { uploadLocalFile } from '../utils/uploadFile';
-import { fmtDuration, SHORT_MAX_MB, SHORT_MAX_SECONDS } from '../utils/shorts';
+import { fmtDuration, postShortToFeed, SHORT_MAX_MB, SHORT_MAX_SECONDS } from '../utils/shorts';
+import { type Cover, ShortCoverChooser, saveShortCover } from './ShortCoverChooser';
 import { stopFeedAudio } from './Feed';
 import { useMusicPlayer } from './player';
 
@@ -28,10 +29,13 @@ export default function ShortUploadForm({ visible, onClose, artistData }: Props)
   const [caption, setCaption] = useState('');
   const [rights, setRights] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [hasAudio, setHasAudio] = useState(true);
+  const [cover, setCover] = useState<Cover | null>(null);
+  const [toFeed, setToFeed] = useState(true);
 
   useEffect(() => {
     if (!visible) return;
-    setVid(null); setCaption(''); setRights(false); setBand(null);
+    setVid(null); setCaption(''); setRights(false); setBand(null); setHasAudio(true); setCover(null); setToFeed(true);
     if (!artistData?.artist_id) { setMyBands([]); return; }
     supabase.from('bands').select('band_id, band_name, band_members').contains('band_members', [artistData.artist_id])
       .then(({ data }) => setMyBands(data || []));
@@ -61,6 +65,7 @@ export default function ShortUploadForm({ visible, onClose, artistData }: Props)
       Alert.alert('Video is too big', `That clip is ${mb.toFixed(0)} MB. Shorts can be up to ${SHORT_MAX_MB} MB. Try a shorter clip.`);
       return;
     }
+    setCover(null);
     setVid({ uri: a.uri, seconds, width: a.width, height: a.height, mime: a.mimeType ?? undefined, mb });
   };
 
@@ -76,7 +81,7 @@ export default function ShortUploadForm({ visible, onClose, artistData }: Props)
       const ext = (vid.uri.split('?')[0].split('.').pop() || 'mov').toLowerCase();
       const type = vid.mime || (ext === 'mp4' ? 'video/mp4' : ext === 'm4v' ? 'video/x-m4v' : 'video/quicktime');
       const path = await uploadLocalFile('shorts', `${uid}/short_${Date.now()}.${ext}`, vid.uri, type, { cacheControl: '86400' });
-      const { error } = await supabase.from('shorts').insert({
+      const { data: row, error } = await supabase.from('shorts').insert({
         video_path: path,
         caption: caption.trim() || null,
         artist_id: band ? null : artistData.artist_id,
@@ -86,12 +91,25 @@ export default function ShortUploadForm({ visible, onClose, artistData }: Props)
         width: vid.width ?? null,
         height: vid.height ?? null,
         rights_confirmed: true,
-      });
-      if (error) {
+        has_audio: hasAudio,
+      }).select('short_id').single();
+      if (error || !row) {
         supabase.storage.from('shorts').remove([path]).catch(() => {});
-        throw error;
+        throw error ?? new Error('Try again.');
       }
-      Alert.alert('Short posted', "It's on the Shorts shelf in the Player library.");
+      const problems: string[] = [];
+      if (cover) {
+        try { await saveShortCover(row.short_id, cover); } catch { problems.push("the cover didn't save (you can change it from the ⋯ menu)"); }
+      }
+      if (toFeed) {
+        try { await postShortToFeed({ short_id: row.short_id, band_id: band?.band_id ?? null, caption: caption.trim() || null }); }
+        catch { problems.push("it didn't make it onto the feed (try Make a post → Use a Short)"); }
+      }
+      Alert.alert(
+        'Short posted',
+        problems.length ? `It's up, but ${problems.join(' and ')}.`
+          : toFeed ? "It's on the Home feed, your profile, and the Shorts shelf." : "It's on your profile and the Shorts shelf in the Player library.",
+      );
       onClose(true);
     } catch (e: any) {
       const msg = String(e?.message ?? '');
@@ -127,6 +145,27 @@ export default function ShortUploadForm({ visible, onClose, artistData }: Props)
             </View>
           )}
 
+          {vid && (
+            <View style={styles.group}>
+              <Text style={styles.label}>Sound</Text>
+              <View style={styles.chips}>
+                {[{ v: true, t: 'Keep the sound' }, { v: false, t: 'Remove the sound' }].map(o => (
+                  <TouchableOpacity key={o.t} onPress={() => setHasAudio(o.v)} style={[styles.chip, hasAudio === o.v && styles.chipOn]}>
+                    <Text style={[styles.chipText, hasAudio === o.v && styles.chipTextOn]}>{o.t}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={styles.help}>{hasAudio ? 'Plays with its own sound.' : 'Plays silently everywhere. In a feed post you can add one of your Samples as the sound.'}</Text>
+            </View>
+          )}
+
+          {vid && (
+            <View style={styles.group}>
+              <Text style={styles.label}>Cover</Text>
+              <ShortCoverChooser videoUri={vid.uri} seconds={vid.seconds} value={cover} onChange={setCover} autoPickFirst />
+            </View>
+          )}
+
           {myBands.length > 0 && (
             <View style={styles.group}>
               <Text style={styles.label}>Post as</Text>
@@ -156,6 +195,11 @@ export default function ShortUploadForm({ visible, onClose, artistData }: Props)
             />
             <Text style={styles.count}>{caption.length}/500</Text>
           </View>
+
+          <TouchableOpacity style={styles.rights} onPress={() => setToFeed(!toFeed)}>
+            <Ionicons name={toFeed ? 'checkbox' : 'square-outline'} size={22} color="#ff00ff" />
+            <Text style={styles.rightsText}>Also post it to the Home feed</Text>
+          </TouchableOpacity>
 
           <TouchableOpacity style={styles.rights} onPress={() => setRights(!rights)}>
             <Ionicons name={rights ? 'checkbox' : 'square-outline'} size={22} color="#ff00ff" />
@@ -193,6 +237,7 @@ const styles = StyleSheet.create({
   group: { marginBottom: 18 },
   label: { fontSize: 14, fontWeight: '700', color: '#2a2882', marginBottom: 8 },
   input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16, color: '#222' },
+  help: { fontSize: 12, color: '#666', marginTop: 6 },
   count: { alignSelf: 'flex-end', color: '#999', fontSize: 12, marginTop: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, backgroundColor: '#f1f1f1' },

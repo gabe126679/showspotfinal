@@ -2,12 +2,14 @@
 import { supabase } from '../lib/supabase';
 import { getBlockedIds } from './safety';
 import { stillUrl } from './stills';
+import { shortUrl } from './shorts';
 
 export type FeedPost = {
   kind: 'post';
   key: string;
   post_id: string;
-  image: string;            // public URL of the Still
+  image: string;            // public URL of the Still (or the Short's cover; '' if it has none)
+  video?: { short_id: string; url: string; hasAudio: boolean } | null; // a post made from a Short
   art_credit?: string | null; // when the Still isn't the poster's own
   by: string;               // artist or band name
   artist_id?: string | null;
@@ -42,7 +44,7 @@ const audioUrl = (path?: string | null) =>
 /** A page of posts, newest first. */
 export async function loadPosts(before?: string, limit = 12): Promise<FeedPost[]> {
   let q = supabase.from('posts')
-    .select('post_id, artist_id, band_id, uploader_id, still_id, sample_id, linked_song_id, caption, like_count, created_at')
+    .select('post_id, artist_id, band_id, uploader_id, still_id, short_id, sample_id, linked_song_id, caption, like_count, created_at')
     .eq('post_status', 'active').order('created_at', { ascending: false }).limit(limit);
   if (before) q = q.lt('created_at', before);
   const { data, error } = await q;
@@ -52,7 +54,15 @@ export async function loadPosts(before?: string, limit = 12): Promise<FeedPost[]
 
   const blocked = await getBlockedIds();
   const visible = rows.filter((r: any) => !blocked.has(String(r.artist_id)) && !blocked.has(String(r.band_id)) && !blocked.has(String(r.uploader_id)));
-  const stillIds = [...new Set(visible.map((r: any) => r.still_id))];
+  const shortIds = [...new Set(visible.map((r: any) => r.short_id).filter(Boolean))];
+  const { data: shortRows } = shortIds.length
+    ? await supabase.from('shorts').select('short_id, video_path, has_audio, cover_path, cover_still_id, short_status').in('short_id', shortIds)
+    : { data: [] as any[] };
+  const shortMap = new Map((shortRows || []).filter((x: any) => x.short_status === 'active').map((x: any) => [x.short_id, x]));
+  const stillIds = [...new Set([
+    ...visible.map((r: any) => r.still_id).filter(Boolean),
+    ...(shortRows || []).map((x: any) => x.cover_still_id).filter(Boolean),
+  ])];
   const sampleIds = [...new Set(visible.map((r: any) => r.sample_id).filter(Boolean))];
   const artistIds = [...new Set(visible.map((r: any) => r.artist_id).filter(Boolean))];
   const bandIds = [...new Set(visible.map((r: any) => r.band_id).filter(Boolean))];
@@ -60,7 +70,7 @@ export async function loadPosts(before?: string, limit = 12): Promise<FeedPost[]
   const uid = s?.session?.user.id;
 
   const [stills, samples, artists, bands, likes] = await Promise.all([
-    supabase.from('stills').select('still_id, image_path, artist_id, band_id').in('still_id', stillIds),
+    stillIds.length ? supabase.from('stills').select('still_id, image_path, artist_id, band_id').in('still_id', stillIds) : Promise.resolve({ data: [] as any[] }),
     sampleIds.length ? supabase.from('songs').select('song_id, song_title, song_file').in('song_id', sampleIds) : Promise.resolve({ data: [] as any[] }),
     artistIds.length ? supabase.from('artists').select('artist_id, artist_name').in('artist_id', artistIds) : Promise.resolve({ data: [] as any[] }),
     bandIds.length ? supabase.from('bands').select('band_id, band_name').in('band_id', bandIds) : Promise.resolve({ data: [] as any[] }),
@@ -74,7 +84,7 @@ export async function loadPosts(before?: string, limit = 12): Promise<FeedPost[]
 
   // credit for stills that belong to someone else
   const foreign = (stills.data || []).filter((st: any) => {
-    const p = visible.find((r: any) => r.still_id === st.still_id);
+    const p = visible.find((r: any) => r.still_id === st.still_id || (r.short_id && shortMap.get(r.short_id)?.cover_still_id === st.still_id));
     return p && !((p.band_id && p.band_id === st.band_id) || (!p.band_id && p.artist_id === st.artist_id));
   });
   const creditMap = new Map<string, string>();
@@ -84,13 +94,17 @@ export async function loadPosts(before?: string, limit = 12): Promise<FeedPost[]
   }));
 
   return visible.flatMap((r: any): FeedPost[] => {
-    const st = stillMap.get(r.still_id);
-    const img = stillUrl(st?.image_path);
-    if (!img) return [];
+    const sh = r.short_id ? shortMap.get(r.short_id) : null;
+    if (r.short_id && !sh) return [];          // the Short was deleted or taken down
+    const st = stillMap.get(sh ? sh.cover_still_id : r.still_id);
+    const img = sh ? (sh.cover_still_id ? stillUrl(st?.image_path) : stillUrl(sh.cover_path)) : stillUrl(st?.image_path);
+    if (!img && !sh) return [];
+    const creditStill = sh ? sh.cover_still_id : r.still_id;
     const sm = r.sample_id ? sampleMap.get(r.sample_id) : null;
     return [{
-      kind: 'post', key: `p_${r.post_id}`, post_id: r.post_id, image: img,
-      art_credit: creditMap.get(r.still_id) ?? null,
+      kind: 'post', key: `p_${r.post_id}`, post_id: r.post_id, image: img ?? '',
+      video: sh ? { short_id: sh.short_id, url: shortUrl(sh.video_path), hasAudio: sh.has_audio !== false } : null,
+      art_credit: creditStill ? creditMap.get(creditStill) ?? null : null,
       by: (r.band_id ? bn.get(r.band_id) : an.get(r.artist_id)) ?? 'ShowSpot artist',
       artist_id: r.artist_id, band_id: r.band_id, uploader_id: r.uploader_id,
       caption: r.caption,

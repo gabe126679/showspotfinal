@@ -436,13 +436,7 @@ const Profile: React.FC<ProfileProps> = ({ onExpandPanelRef, onProfileDataChange
 
             if (!bandsError && artistBands) {
               setBands(artistBands);
-              // If artist is part of bands, also fetch band albums
-              for (const band of artistBands) {
-                const bandAlbumsResult = await albumService.getBandAlbums(band.band_id);
-                if (bandAlbumsResult.success && bandAlbumsResult.data) {
-                  setAlbums(prev => [...prev, ...bandAlbumsResult.data!]);
-                }
-              }
+              // Band albums live on the band's profile, not here
             }
           }
         }

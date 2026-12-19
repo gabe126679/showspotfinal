@@ -32,7 +32,7 @@ const CustomTabBar: React.FC<CustomTabBarProps> = ({
   onGesturePress,
   onSwipeUp
 }) => {
-  const { currentSong, isPlaying, isLoading, pauseSong, progress, duration } = useMusicPlayer();
+  const { currentSong, isPlaying, isLoading, pauseSong, closePlayer, progress, duration } = useMusicPlayer();
   const isProfileScreen = state.routes[state.index].name === 'Profile';
   const isPlayerScreen = state.routes[state.index].name === 'Player';
 
@@ -106,12 +106,17 @@ const CustomTabBar: React.FC<CustomTabBarProps> = ({
           )}
           <View style={{ flex: 1 }}>
             <Text style={styles.nowTitle} numberOfLines={1}>{currentSong.song_title}</Text>
-            {currentSong.artist_name ? <Text style={styles.nowSub} numberOfLines={1}>{currentSong.artist_name}</Text> : null}
+            {(currentSong.song_type === 'band' ? currentSong.band_name : currentSong.artist_name) ? (
+              <Text style={styles.nowSub} numberOfLines={1}>{currentSong.song_type === 'band' ? currentSong.band_name : currentSong.artist_name}</Text>
+            ) : null}
           </View>
           <TouchableOpacity onPress={() => pauseSong()} hitSlop={12} style={styles.nowBtn} disabled={isLoading}>
             {isLoading ? <ActivityIndicator color="#fff" size="small" /> : (
               <Ionicons name={isPlaying ? 'pause' : 'play'} size={24} color="#fff" />
             )}
+          </TouchableOpacity>
+          <TouchableOpacity onPress={closePlayer} hitSlop={12} style={styles.nowBtn} accessibilityLabel="Stop and close the Player">
+            <Ionicons name="close" size={22} color="rgba(255,255,255,0.8)" />
           </TouchableOpacity>
           <View style={[styles.nowProgress, { width: `${duration > 0 ? Math.min(100, (progress / duration) * 100) : 0}%` }]} />
         </TouchableOpacity>

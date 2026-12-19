@@ -73,6 +73,8 @@ interface MusicPlayerContextType {
   previousSong: () => void;
   toggleShuffle: () => void;
   toggleRepeat: () => void;
+  /** Stop the music and clear the Player (the X on the now-playing bar) */
+  closePlayer: () => void;
   progress: number;
   duration: number;
   /** The current song is paid and not owned: it stops after previewSeconds */
@@ -388,6 +390,24 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     };
   }, []);
 
+  // Stop and clear everything (the now-playing bar's X)
+  const closePlayer = () => {
+    if (loadingTimeoutRef.current) clearTimeout(loadingTimeoutRef.current);
+    setIsLoading(false);
+    currentSongRef.current = null;
+    previewLimitRef.current = 0;
+    setIsPreview(false);
+    try { playerRef.current?.stop(); } catch { /* ignore */ }
+    if (playerRef.current instanceof NativeAudioPlayer) playerRef.current.clearNowPlaying();
+    currentUrlRef.current = '';
+    setIsPlaying(false);
+    setCurrentSong(null);
+    setPlaylistQueue([]);
+    setCurrentIndex(0);
+    setProgress(0);
+    setDuration(0);
+  };
+
   // Signing out stops the music and clears what was playing, from any screen
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
@@ -594,6 +614,7 @@ export const MusicPlayerProvider: React.FC<{ children: React.ReactNode }> = ({ c
     previousSong,
     toggleShuffle,
     toggleRepeat,
+    closePlayer,
     progress,
     duration,
     isPreview,
@@ -660,9 +681,33 @@ const Player = () => {
   const shuffleButtonScale = useRef(new Animated.Value(1)).current;
   const repeatButtonScale = useRef(new Animated.Value(1)).current;
 
-  // Get artist name from database
+  // Who made the current song, read from the song itself (song copies saved inside albums can be missing the band)
+  const [owner, setOwner] = useState<{ kind: 'band' | 'artist'; id: string; name: string } | null>(null);
+  const ownerRef = useRef(owner);
+  ownerRef.current = owner;
+  useEffect(() => {
+    let alive = true;
+    setOwner(null);
+    const sid = currentSong?.song_id;
+    if (!sid) return;
+    (async () => {
+      const { data: row } = await supabase.from('songs').select('song_type, artist_id, band_id').eq('song_id', sid).maybeSingle();
+      if (!alive || !row) return;
+      if (row.band_id) {
+        const { data: b } = await supabase.from('bands').select('band_name').eq('band_id', row.band_id).maybeSingle();
+        if (alive && b) { setOwner({ kind: 'band', id: row.band_id, name: b.band_name }); setArtistName(b.band_name); }
+      } else if (row.artist_id) {
+        const { data: a } = await supabase.from('artists').select('artist_name').eq('artist_id', row.artist_id).maybeSingle();
+        if (alive && a) { setOwner({ kind: 'artist', id: row.artist_id, name: a.artist_name }); setArtistName(a.artist_name); }
+      }
+    })();
+    return () => { alive = false; };
+  }, [currentSong?.song_id]);
+
+  // Get artist name from database (fallback until the lookup above answers)
   useEffect(() => {
     const fetchArtistName = async () => {
+      if (ownerRef.current) return;
       if (currentSong?.artist_id) {
         try {
           // First check if names are already available in the song object (pre-fetched)
@@ -792,6 +837,13 @@ const Player = () => {
 
     if (!currentSong) {
       ToastManager.error('No song is currently playing');
+      return;
+    }
+
+    // The song's own record says who made it: go straight there
+    if (owner) {
+      if (owner.kind === 'band') navigation.navigate('BandPublicProfile', { band_id: owner.id });
+      else navigation.navigate('ArtistPublicProfile', { artist_id: owner.id });
       return;
     }
 

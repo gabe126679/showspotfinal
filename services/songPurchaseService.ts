@@ -86,25 +86,11 @@ class SongPurchaseService {
         band_name: songData.band_name,
       };
 
-      // Add to song_purchasers jsonb array using concatenation
-      const { data: currentSong } = await supabase
-        .from('songs')
-        .select('song_purchasers')
-        .eq('song_id', songData.song_id)
-        .single();
-
-      const currentPurchasers = currentSong?.song_purchasers || [];
-      const updatedPurchasers = [...currentPurchasers, purchaseData];
-
-      const { error: updateError } = await supabase
-        .from('songs')
-        .update({
-          song_purchasers: updatedPurchasers
-        })
-        .eq('song_id', songData.song_id);
-
+      // The server checks the song is free and adds it to your library
+      void purchaseData;
+      const { error: updateError } = await supabase.rpc('add_free_song_to_library', { p_song_id: songData.song_id });
       if (updateError) {
-        console.error('Error updating song purchasers:', updateError);
+        console.error('Error adding free song:', updateError);
         return { success: false, error: updateError.message };
       }
 
